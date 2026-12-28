@@ -44,7 +44,7 @@ void main(){
  float d=length(dir);
  dir/=max(.01,d);
  vec2 p=vWorld.xz;
- vec2 uv=(p-uRect.xy)/uRect.zw;
+ vec2 uv=(p-uRect.xy)/(uRect.zw-vec2(uStep));
  vec3 albedo=texture2D(uColor,uv).rgb;
  vec2 photoDx=dFdx(p)/768.,photoDy=dFdy(p)/768.;
  float detail=(1.-smoothstep(185.,371.,length(p-uEye.xz)))*(1.-smoothstep(495.,973.,d));

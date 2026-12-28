@@ -104,12 +104,14 @@ export class Land {
   private loading=false
   private retry=0
   private readonly detail:Detail
+  private readonly rotor:T.Vector4
   constructor(readonly field:HeightField,atmo:Atmosphere,sky:Sky,surfaces:Surfaces){
     const {g,patches}=gridPatch()
     this.patches=patches
     const {spec:s}=field
     this.map=heightTexture(field)
-    this.detail=new Detail(s)
+    this.detail=new Detail(field)
+    this.rotor=atmo.uniforms.uRotor.value
     this.rect=new T.Vector4(s.x,s.z,s.cols*s.step,s.rows*s.step)
     this.nodes=makeTree(field)
     const mat=new T.ShaderMaterial({
@@ -155,8 +157,11 @@ export class Land {
       this.color?.dispose()
       this.mesh.material.uniforms.uColor.value=this.color=this.overview
     }
-    this.detail.update(eye,quality)
+    this.detail.update(eye,this.rotor,quality)
     let count=0
+    const emit=(x:number,z:number,side:number)=>{
+      this.patches.setXYZW(count++,x,z,side,Math.max(4,side*.052))
+    }
     const visit=(q:Quad)=>{
       const d=q.bounds.distanceToPoint(eye)
       const box=this.visibleBox.copy(q.bounds)
@@ -164,9 +169,10 @@ export class Land {
       if(!this.frustum.intersectsBox(box))return
       if(q.children.length&&d<q.side*(1.05+quality*2.65)){
         for(const sub of q.children)visit(sub)
-      }else{
-        this.patches.setXYZW(count++,q.x,q.z,q.side,Math.max(4,q.side*.052))
-      }
+      }else if(q.side===64&&this.field.relief?.data.size&&d<145){
+        const pieces=d<64?4:2,step=q.side/pieces
+        for(let j=0;j<pieces;j++)for(let i=0;i<pieces;i++)emit(q.x+i*step,q.z+j*step,step)
+      }else emit(q.x,q.z,q.side)
     }
     for(const node of this.nodes)visit(node)
     this.mesh.geometry.instanceCount=count

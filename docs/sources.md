@@ -77,3 +77,9 @@ AW139の機体、島のマーク、塗装、計器は本作で作成。機番は
 図郭09XD1832・09XD1842の地盤、オルソ画像、点群を使い、桟橋2本、起重機、陸揚げした漁船、消波工、取付道路と擁壁を造形。地盤格子に含まれる消波工の重複を抑え、桟橋の縁を補正した。クレーンの支柱上端はゲーム内の標高約66 mと約28 m。ケーブルの通過点は点群の高い反射を参照した。細部と設備の配置には推定があり、運転状況や通行可否を示さない。
 
 [東京都の青ヶ島港紹介](https://www.t-treasureislands.metro.tokyo.lg.jp/spotlist/aogashima/453013-aogashima-port-sampo-port.html)・[青ヶ島村の観光案内](https://www.vill.aogashima.tokyo.jp/tourism/spot.html)・[島内地図](https://www.vill.aogashima.tokyo.jp/tourism/aogashima_map.pdf)・[港の写真](https://note.com/wienerhorn/n/n4a4d4dad9656)を照合用に参照。掲載画像はゲームに収録していない。
+
+## 青ヶ島の近距離地形
+
+`scripts/geo/detail.py` と `scripts/geo/cover.py` の後に `.venv/bin/python scripts/geo/relief.py` を実行する。東京都の0.5 mグリッドから地形を再標本化し、2 m地形の三角形に対する標高差を符号付き非線形量子化、gzipで保存。19枚のタイル境界で頂点を共有する。配信量は全島で10,340,709バイト。建物・道路付近、ヘリポート、三宝港の加工範囲では抑制しており、4.7 cm未満の差は省略する。
+
+読込後は機体付近の接触面とカメラの近景で同じ差分を使う。視点から64 m以内の地形区画では頂点間隔0.5 m、その外周では1 m、さらに先では2 m以上に移行する。通信失敗時は基準地形が残る。地盤格子からは岩の張り出しや洞穴内部を直接表現できない。記載した格子間隔は測量の精度を表す数値ではない。

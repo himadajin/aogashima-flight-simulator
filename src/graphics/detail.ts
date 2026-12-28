@@ -1,14 +1,20 @@
 import * as T from 'three'
-import {dataURL,type GridSpec} from '../world/terrain'
+import {dataURL,fetchBinary,type HeightField} from '../world/terrain'
+import {TILE_SIZE as SIDE,SAMPLES,reliefKey} from '../world/relief'
 
-const SIDE=768
 const empty=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1)
 empty.needsUpdate=true
 interface Tile {
+  id:number
+  name:string
   x:number
   z:number
   url:string
   texture?:T.Texture
+  height?:T.DataTexture
+  reliefPending?:boolean
+  reliefRetry?:number
+  reliefUsed?:number
   retry:number
   used:number
   opacity:number
@@ -22,7 +28,11 @@ export class Detail {
   private readonly slots=Array.from({length:4},()=>({
     texture:{value:empty as T.Texture},region:{value:new T.Vector3(0,0,0)}
   }))
+  private readonly grids=Array.from({length:4},()=>({
+    height:{value:empty as T.Texture},origin:{value:new T.Vector3(0,0,0)}
+  }))
   readonly uniforms=Object.fromEntries(this.slots.flatMap((s,i)=>[
+    ['uFine'+i,this.grids[i].height],['uGrid'+i,this.grids[i].origin],
     ['uTile'+i,s.texture],['uArea'+i,s.region]
   ]))
   private readonly tiles=new Map<number,Tile>()
@@ -30,7 +40,9 @@ export class Detail {
   private last=0
   private retry=0
   private loaded=false
-  constructor(readonly spec:GridSpec){}
+  private readonly activeGrids=new Set<Tile>()
+  get spec(){return this.field.spec}
+  constructor(readonly field:HeightField){}
   async index(){
     if(this.loaded||performance.now()<this.retry)return
     this.loaded=true
@@ -38,8 +50,9 @@ export class Detail {
       const r=await fetch(dataURL('detail/'+this.spec.id+'.json'))
       if(!r.ok)throw Error('地表索引を読み込めませんでした')
       for(const [i,j] of await r.json() as [number,number][]){
-        this.tiles.set(i+j*256,{x:this.spec.x+i*SIDE,z:this.spec.z+j*SIDE,
-          url:dataURL('detail/'+this.spec.id+'-'+i+'-'+j+'.webp').href,
+        const id=reliefKey(i,j),name='detail/'+this.spec.id+'-'+i+'-'+j
+        this.tiles.set(id,{id,name,x:this.spec.x+i*SIDE,z:this.spec.z+j*SIDE,
+          url:dataURL(name+'.webp').href,
           retry:0,pending:false,used:0,opacity:0})
       }
     }catch{
@@ -65,17 +78,70 @@ export class Detail {
       tile.retry=performance.now()+30000
     }finally{tile.pending=false}
   }
-  update(eye:T.Vector3,q:number){
+  private async requestGrid(tile:Tile){
+    tile.reliefPending=true
+    try{
+      const bytes=new Uint8Array(await fetchBinary(tile.name+'.bin'))
+      this.field.relief!.set(tile.id,bytes)
+      const height=new T.DataTexture(bytes,SAMPLES,SAMPLES,T.RedFormat,T.UnsignedByteType)
+      height.unpackAlignment=1
+      height.minFilter=height.magFilter=T.NearestFilter
+      height.needsUpdate=true
+      tile.height=height
+      this.activeGrids.add(tile)
+    }catch{
+      tile.reliefRetry=performance.now()+30000
+    }finally{tile.reliefPending=false}
+  }
+  private heights(eye:T.Vector3,body:T.Vector4,now:number){
+    if(!this.field.relief)return
+    const s=this.spec
+    let n=0
+    // Retain the contact grid below the helicopter even in ground and photo views.
+    for(const p of [eye,body]){
+      if(p.y>1060||p.z<s.z-500||p.z>s.z+s.rows*s.step+500||
+        p.x<s.x-500||p.x>s.x+s.cols*s.step+500)continue
+      if(!this.loaded)void this.index()
+      const cx=Math.round((p.x-s.x)/SIDE),cz=Math.round((p.z-s.z)/SIDE)
+      for(let j=cz-1;j<=cz;j++)for(let i=cx-1;i<=cx;i++){
+        const tile=this.tiles.get(reliefKey(i,j))
+        if(!tile)continue
+        tile.reliefUsed=now
+        if(!tile.height){
+          if(!tile.reliefPending&&now>=(tile.reliefRetry??0))void this.requestGrid(tile)
+        }else if(p===eye){
+          const slot=this.grids[n++]
+          slot.height.value=tile.height
+          slot.origin.value.set(tile.x,tile.z,1)
+        }
+      }
+    }
+    for(;n<4;n++){
+      this.grids[n].height.value=empty
+      this.grids[n].origin.value.z=0
+    }
+    for(const tile of this.activeGrids){
+      const used=tile.reliefUsed??0
+      if(used<now&&(this.activeGrids.size>5||now-used>4500)){
+        this.field.relief.data.delete(tile.id)
+        tile.height?.dispose()
+        tile.height=undefined
+        this.activeGrids.delete(tile)
+      }
+    }
+  }
+  update(eye:T.Vector3,body:T.Vector4,q:number){
     const {spec:s}=this
     const now=performance.now(),dt=(now-this.last)*.001
     this.last=now
+    this.heights(eye,body,now)
     let n=0
     if(eye.y<1650&&eye.x>s.x-600&&eye.x<s.x+s.step*s.cols+600&&
        eye.z>s.z-600&&eye.z<s.z+s.rows*s.step+600){
       if(!this.loaded)void this.index()
       const x0=Math.round((eye.x-s.x)/SIDE),z0=Math.round((eye.z-s.z)/SIDE)
       for(let j=z0-1;j<=z0;j++)for(let i=x0-1;i<=x0;i++){
-        const tile=this.tiles.get(i+256*j)
+        const tile=this.tiles.get(reliefKey(i,j))
         if(!tile)continue
         tile.used=now
         if(!tile.texture){

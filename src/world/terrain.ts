@@ -1,3 +1,4 @@
+import {Relief} from './relief'
 import {quayHeight,quayBase} from './quays'
 /** Local map grid, right handed, metres. East is +X, North is -Z, Y is altitude. */
 export type Island = 'aoga' | 'hachi'
@@ -42,7 +43,10 @@ export async function fetchBinary(name:string) {
 }
 
 export class HeightField {
-  constructor(readonly spec:GridSpec, readonly data:Int16Array) {}
+  readonly relief?:Relief
+  constructor(readonly spec:GridSpec, readonly data:Int16Array) {
+    if(spec.id==='aoga')this.relief=new Relief(spec)
+  }
   static async load(id:Island) {
     const spec=GRIDS[id]
     return new HeightField(spec,decodeHeights(spec,await fetchBinary(id+'.bin')))
@@ -50,6 +54,10 @@ export class HeightField {
 
   /** The same two triangles as the finest visual terrain patch, including the diagonal. */
   at(x:number,z:number):number {
+    const raw=this.baseAt(x,z)
+    return this.relief?.data.size&&raw>-10?raw+this.relief.at(x,z):raw
+  }
+  baseAt(x:number,z:number):number {
     const {spec:s,data:h}=this
     const u=(x-s.x)/s.step-.5, v=(z-s.z)/s.step-.5
     if (u<0||v<0||u>=s.cols-1||v>=s.rows-1) return SEA_FLOOR
