@@ -48,6 +48,7 @@ export interface FlightEvent {
 }
 export interface Obstacles {
   hits(x:number,y:number,z:number,radius:number):boolean
+  disc(center:Vector3,axis:Vector3,radius:number):boolean
 }
 
 /** Fixed-step 6DOF model. Commands produce forces and moments, never displacements. */
@@ -55,6 +56,8 @@ export class Flight {
   readonly position=new Vector3()
   readonly velocity=new Vector3()
   readonly quaternion=new Quaternion()
+  readonly rotorTilt=new Quaternion()
+  private readonly tiltAngles=new Euler()
   readonly omega=new Vector3()
   readonly lastPosition=new Vector3()
   readonly lastQuaternion=new Quaternion()
@@ -76,6 +79,8 @@ export class Flight {
   private readonly moment=new Vector3()
   private readonly inertia=new Vector3()
   private readonly tmp=new Vector3()
+  private readonly hub=new Vector3()
+  private readonly axis=new Vector3()
   private readonly contactOffset=new Vector3()
   private readonly wheelVelocity=new Vector3()
   private readonly groundForce=new Vector3()
@@ -182,6 +187,7 @@ export class Flight {
     this.acceleration.set(0,0,0)
     this.compression.fill(this.grounded?.035:0)
     Object.assign(this.inputs,NEUTRAL)
+    this.tiltRotor()
     this.readAttitude()
     this.airSpeedReset()
     this.setMode(mode)
@@ -254,6 +260,7 @@ export class Flight {
     this.readAttitude()
     this.sampleAir(w)
     this.commands(input,dt)
+    this.tiltRotor()
     this.applyForces(dt)
     this.contact(dt)
     if(this.failed)return
@@ -441,7 +448,6 @@ export class Flight {
     const p=this.position
     if(this.agl<1.1&&this.surface.height(p.x,p.z)<=0)this.fail('water')
     if(this.agl<this.frame.belly)this.fail('hull')
-    if(this.obstacles?.hits(p.x,p.y,p.z,1.15))this.fail('obstacle')
     if(this.agl>125){
       this.prevContacts=0
       this.compression.fill(0)
@@ -494,15 +500,37 @@ export class Flight {
       this.airForce.z-=clamp(this.airForce.z+this.mass*this.velocity.z*28,-limit,limit)
       this.moment.y-=clamp(this.moment.y+this.inertia.y*this.omega.y*25,-limit,limit)
     }
-    if(this.agl<55) {
-      const hit=(v:Vector3,r:number)=>v.y<Math.max(0,this.surface.height(v.x,v.z))||this.obstacles?.hits(v.x,v.y,v.z,r)
-      if(hit(this.tmp.copy(this.frame.tail).applyQuaternion(this.quaternion).add(p),.7))this.fail('rotor')
-      for(let i=0;i<8;i++){
-        const a=i*PI2/8
-        this.tmp.set(Math.sin(a)*this.frame.rotor,0,Math.cos(a)*this.frame.rotor)
-          .add(this.frame.rotorHub).applyQuaternion(this.quaternion).add(p)
-        if(hit(this.tmp,.15)){this.fail('rotor');break}
-      }
+    this.checkAirframe()
+  }
+
+  private tiltRotor(){
+    this.rotorTilt.setFromEuler(this.tiltAngles.set(-.023-this.inputs.forward*.04,0,-this.inputs.right*.055))
+  }
+
+  private checkAirframe(){
+    const p=this.position,q=this.quaternion,m=this.frame
+    const hub=this.hub.copy(m.rotorHub).applyQuaternion(q).add(p)
+    const mainAxis=this.axis.copy(UP).applyQuaternion(this.rotorTilt).applyQuaternion(q)
+    if(this.obstacles?.disc(hub,mainAxis,m.rotor))return this.fail('rotor')
+    const tail=this.hub.copy(m.tail).applyQuaternion(q).add(p)
+    const axis=this.axis.set(1,0,0).applyQuaternion(q)
+    if(this.obstacles?.disc(tail,axis,m.tailRadius))return this.fail('rotor')
+    const near=this.agl<52
+    for(const [x,y,z,r] of m.shell){
+      const s=this.tmp.set(x,y,z).applyQuaternion(q).add(p)
+      if(this.obstacles?.hits(s.x,s.y,s.z,r))return this.fail('obstacle')
+      if(near&&s.y-r<this.surface.height(s.x,s.z))return this.fail('hull')
+    }
+    if(!near)return
+    // The ground is a height field, independent of the obstacle grid.
+    // Probe the full rim, a second inner ring, and the lower tail arc.
+    for(let i=0;i<48;i++){
+      const radius=i<24?m.rotor:i<36?m.rotor*.53:m.tailRadius
+      const a=i*PI2/(i<24?24:12)
+      const x=Math.sin(a)*radius,z=Math.cos(a)*radius
+      const tip=i<36?this.tmp.set(x,0,z).applyQuaternion(this.rotorTilt).add(m.rotorHub):this.tmp.set(0,x,z).add(m.tail)
+      tip.applyQuaternion(q).add(p)
+      if(tip.y<Math.max(0,this.surface.height(tip.x,tip.z)))return this.fail('rotor')
     }
   }
   private integrate(dt:number){

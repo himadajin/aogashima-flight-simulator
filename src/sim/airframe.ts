@@ -13,6 +13,8 @@ export interface Airframe {
   belly:number
   rotorHub:Vector3
   tail:Vector3
+  tailRadius:number
+  shell:readonly [number,number,number,number][]
 }
 
 export const AW139:Airframe={
@@ -26,5 +28,13 @@ export const AW139:Airframe={
   feet:[new Vector3(0,-1.71,-2.72),new Vector3(-1.23,-1.71,1.24),new Vector3(1.23,-1.71,1.24)],
   belly:1.03,
   rotorHub:new Vector3(0,2.28,0),
-  tail:new Vector3(.18,1.71,8.39),
+  tail:new Vector3(-.356,1.988,8.56),
+  tailRadius:1.205,
+  shell:[
+    [0,-.79,-3.966,.387],[0,-.68,-3.24,.527],[0,-.3,-2.39,.938],
+    [0,-.16,-1.28,1.046],[0,-.131,0,1.061],[0,-.105,1.33,1.037],
+    [0,-.04,2.49,.881],[0,.085,3.56,.587],[0,.139,4.53,.427],
+    [0,.264,5.36,.373],[0,.278,6.13,.334],[0,.342,6.87,.283],
+    [0,.369,7.49,.297],[0,1.02,7.948,.416],[0,1.584,8.299,.364],
+  ],
 }

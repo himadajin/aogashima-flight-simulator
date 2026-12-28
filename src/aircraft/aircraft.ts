@@ -29,7 +29,7 @@ class Rotor {
   private readonly blurred:T.Mesh<T.RingGeometry,T.ShaderMaterial>
   private readonly solid:T.MeshStandardMaterial
   constructor(private tail=false){
-    const r=tail?1.205:AW139.rotor
+    const r=tail?AW139.tailRadius:AW139.rotor
     const s=tail?.37:1
     const white=finish(0xe0e4e8,.24,.28),titanium=finish(0x455263,.24,.72)
     const nano=finish(0x162534,.3,.35),gold=finish(0xe3b147,.28,.18)
@@ -198,7 +198,7 @@ export class Aircraft {
     this.cabin.visible=false
     this.root.add(skin,this.cabin,this.main.group,this.tail.group)
     this.main.group.position.copy(AW139.rotorHub)
-    this.tail.group.position.set(-.356,1.988,8.56)
+    this.tail.group.position.copy(AW139.tail)
     this.tail.group.rotation.z=Math.PI*.5
   }
   update(f:Flight,alpha:number,inside:boolean) {
@@ -206,8 +206,7 @@ export class Aircraft {
     this.root.quaternion.slerpQuaternions(f.lastQuaternion,f.quaternion,alpha)
     this.body.visible=!inside
     this.cabin.visible=inside
-    this.main.group.rotation.x=-.023-f.inputs.forward*.04
-    this.main.group.rotation.z=-f.inputs.right*.055
+    this.main.group.quaternion.copy(f.rotorTilt)
     const day=this.atmo.uniforms.uDay.value
     this.main.update(f.rotorAngle,f.rotorRPM,f.torque,day)
     this.tail.update(f.rotorAngle*4,f.rotorRPM,f.torque,day)

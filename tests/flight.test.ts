@@ -1,3 +1,4 @@
+import {ObstaclesGrid} from '../src/world/obstacles'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Flight, NEUTRAL, STEP, type Input, type Start } from '../src/sim/flight'
@@ -113,4 +114,52 @@ test('an orbit stays on the sea side and keeps the island to starboard',()=>{
       assert.ok(f.agl>460)
     }
   }
+})
+
+test('disc, boom and cabin contact do not require a hit at the centre of mass',()=>{
+  for(const [x,y,z,code] of [[3.6,2.3,1,'rotor'],[0,.32,6.2,'obstacle'],[0,-.799,-3.94,'obstacle']] as const){
+    const {flight:f,tick}=flightAt('aoga')
+    f.quaternion.identity()
+    const p=f.position
+    const obstacles=f.obstacles=new ObstaclesGrid()
+    obstacles.segment([p.x+x,p.y+y-.11,p.z+z],[p.x+x,p.y+y+.11,p.z+z],.023)
+    tick(STEP)
+    assert.equal(f.failed,code)
+  }
+})
+
+test('replaying a manual flight at 30 and 60 frames per second gives identical fixed steps',()=>{
+  const run=(frames:number)=>{
+    const {flight:f,tick}=flightAt('hachi',5)
+    const result:number[][]=[]
+    for(let i=0;i<52*frames;i++){
+      const t=i/frames
+      const lift=t<9?.83:0,forward=t>0&&t>=6&&t<16?.69:0,right=t>=12&&t<16?.22:0
+      if(t===21)f.setMode('hover')
+      tick(1/frames,{lift,forward,right})
+      if((i+1)%frames===0)result.push([...f.position.toArray(),...f.quaternion.toArray(),...f.compression])
+    }
+    assert.equal(f.failed,null)
+    assert.equal(f.mode,'hover')
+    return result
+  }
+  assert.deepEqual(run(30),run(60))
+})
+
+test('passenger mass affects torque, inertia and centre-of-gravity response',()=>{
+  const run=(passengers:number)=>{
+    const {flight:f,tick}=flightAt('aoga')
+    f.passengers=passengers
+    tick(3,{lift:.63})
+    const trimmed=f.pitch
+    tick(1.5,{lift:.25,forward:.87})
+    assert.ok(!f.grounded&&!f.failed)
+    return {trimmed,f}
+  }
+  const a=run(0),b=run(9)
+  assert.ok(b.f.mass-a.f.mass>730&&b.f.torque>a.f.torque)
+  // Compare trim after the vertical climb. During pitch transients the two
+  // trajectories can have the same attitude at a single crossing.
+  assert.ok(b.trimmed-a.trimmed>.001)
+  assert.ok(a.f.position.distanceTo(b.f.position)>.2)
 })
