@@ -21,7 +21,10 @@ const vertex=common+`
     float scale=1.-smoothstep(uRadius*.58,uRadius,dist);
     float id=floor(shape),s=fract(shape);
     float blade=step(5.5,id);
-    scale*=smoothstep(.12,.36+root.w*.19,dist);
+    // The camera should pass through the gaps in a canopy without a flat
+    // cutout filling its lens. Short grass remains visible by the wheels.
+    float clearance=mix(.84+root.w*.479,.093,blade);
+    scale*=smoothstep(clearance,clearance*1.544,dist);
     float h=root.w*(.38+.62*scale);
     float width=(id<3.5?.75+s*.37:1.16+s*.48)*h;
     if(id==2.)width*=.71;
@@ -120,6 +123,11 @@ class Grove {
     let low=Infinity,high=-Infinity
     for(let n=0;n<size;n++)for(let m=0;m<size;m++){
       const x=x0+(m+rng())*space,z=z0+(n+rng())*space
+      if(field.spec.id==='aoga'){
+        if(x>159&&x<205&&z>-1114&&z< -1055)continue // pitch
+        if(x>168&&x<210&&z>-1158&&z< -1135)continue // pool terrace
+        if(x> -185&&x< -133&&z>-1159&&z< -1140)continue // service yard
+      }
       const code=this.info.at(x,z)
       if(code<=0||code>61)continue
       const seed=rng()

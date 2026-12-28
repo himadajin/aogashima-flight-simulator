@@ -6,7 +6,6 @@ import clouds from '../graphics/glsl/cloud-layer.glsl?raw'
 import type {World} from '../graphics/world'
 import type {Building} from '../world/city'
 import type {GroundPoint} from '../world/obstacles'
-import {clamp} from '../sim/weather'
 
 const SIDE=512
 const wallColors=[0xd0cbbc,0xb1b1aa,0x939e9b,0xbdcacc,0xddded9,0xe5d8bf,0xbcb5a5,0x967666,0x7d979a,0xbbbaa7]
@@ -144,8 +143,7 @@ class Block {
     const roof=b.paint||roofColors[Math.floor(rng()*roofColors.length)]
     const seed=rng()
     const w=length(points[0],points[1]),l=length(points[1],points[2])
-    const pitched=points.length===4&&w>3&&l>3&&Math.max(w,l)<28&&b.height<10.9&&rng()<.86
-    const peak=b.profile?b.profile[1]*.01:pitched?clamp(Math.min(w,l)*.16,.68,b.height*.269):0
+    const peak=b.rise
     const eave=b.top-peak
     const storeyHeight=(eave-b.ground)/b.floors
     const below=(b.bottom-b.ground)/storeyHeight
@@ -200,7 +198,7 @@ class Block {
           this.quad(n)
         }
       }
-    }else if(pitched){
+    }else if(peak>0){
       const a=w>l?1:0
       const [p,q,r,s]=[points[a],points[a+1],points[a+2],points[(a+3)%4]]
       const first=center(p,q),second=center(r,s)

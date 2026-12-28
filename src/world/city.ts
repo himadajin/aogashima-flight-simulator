@@ -12,6 +12,7 @@ export type Building={
   corners:GroundPoint[]
   floors:number
   top:number
+  rise:number
   paint?:number
   profile?:RoofProfile
   ground:number
@@ -52,9 +53,13 @@ export function placeBuildings(field:HeightField,rows:number[][],obstacles:Obsta
     const bottom=Math.min(center,low)-1.13,top=ground+h
     const floors=row[1]===9999||row[1]<1||h/row[1]<1.98?Math.max(1,Math.round(h/3.39)):row[1]
     obstacles.add(corners,bottom,top)
+    const edge=(a:GroundPoint,b:GroundPoint)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+    const w=edge(corners[0],corners[1]),l=edge(corners[1],corners[2])
+    const gable=corners.length===4&&w>3&&l>3&&Math.max(w,l)<28&&h<10.9&&(i*271%319)<274
+    const rise=profiles?profiles[i][1]*.01:gable?Math.min(h*.269,Math.max(.68,Math.min(w,l)*.16)):0
     const n=i*3
     const paint=colors?(colors[n]<<16)|(colors[n+1]<<8)|colors[n+2]:undefined
-    buildings.push({id:i,top,bottom,ground,height:h,floors,corners,x,z,paint,profile:profiles?.[i]})
+    buildings.push({id:i,top,bottom,ground,height:h,floors,corners,x,z,rise,paint,profile:profiles?.[i]})
   }
   return buildings
 }

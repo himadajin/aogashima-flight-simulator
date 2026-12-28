@@ -10,6 +10,8 @@ import {Terrain} from '../world/terrain'
 import type {Weather} from '../sim/weather'
 import {Cover} from '../world/cover'
 import {Vegetation} from '../scenery/foliage'
+import {communities} from '../scenery/communities'
+import {Fittings} from '../scenery/fittings'
 import {Town} from '../scenery/towns'
 import {readCity} from '../world/city'
 import {Surfaces} from './surfaces'
@@ -33,6 +35,7 @@ export class World {
   readonly obstacles=new ObstaclesGrid()
   sites:Site[]=[]
   towns:Town[]=[]
+  fittings?:Fittings
   vegetation?:Vegetation
   coast?:Coast
   quality=1
@@ -71,7 +74,9 @@ export class World {
       this.scene.add(town.group)
       shade.capture(town.group)
     }
-    this.sites=[...airfields(this),radioMast(this),port(this)]
+    this.fittings=new Fittings(this,buildings)
+    this.scene.add(this.fittings.group)
+    this.sites=[...airfields(this),radioMast(this),port(this),...communities(this)]
     for(const s of this.sites){
       this.scene.add(s.root)
       shade.capture(s.fixed)
@@ -105,6 +110,7 @@ export class World {
     islands.aoga.update(cam,this.quality)
     islands.hachi.update(cam,this.quality)
     this.sea.nearest(cam.position.z<-35000?islands.hachi:islands.aoga,r,cam,this.quality)
+    this.fittings?.update(cam,this.quality)
     this.vegetation?.update(cam,this.quality)
     this.coast?.update(cam,r.domElement.height)
     for(const city of this.towns)city.update(cam,this.quality,weather.range)

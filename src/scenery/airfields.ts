@@ -30,7 +30,11 @@ function wallSign(g:T.Group,at:[number,number,number],width:number,height:number
 export function van(site:Site,x:number,z:number,angle:number,coat:T.Material){
   const base=site.height(x,z),g=new T.Group()
   g.position.set(x,base,z)
-  g.rotation.y=angle
+  const c=Math.cos(angle),a=Math.sin(angle)
+  const contactHeight=(u:number,v:number)=>site.height(x+u*c+v*a,z-u*a+v*c)
+  const pitch=Math.atan2(contactHeight(0,-1.39)-contactHeight(0,1.39),2.78)
+  const roll=Math.atan2(contactHeight(.84,0)-contactHeight(-.84,0),1.68)
+  g.rotation.set(pitch,angle,roll,'YXZ')
   box(g,coat,[0,.628,0],[1.83,.742,4.38],.145)
   box(g,windowMat,[0,1.2,.283],[1.73,.827,3.55],.172)
   box(g,coat,[0,1.633,.305],[1.786,.157,3.56],.079)
