@@ -29,3 +29,12 @@ uv pip install -r scripts/geo/requirements.txt
 ```
 
 原本は `.cache/raw`、検証用中間ファイルは `.cache/reports`、配布物は `public/geo` に分ける。
+
+```sh
+.venv/bin/python scripts/geo/audit.py
+.venv/bin/python scripts/geo/sea.py
+```
+
+[地形検収台帳](./terrain-audit.csv)の区画IDは250 m格子で、各行の東・南座標はゲーム内の区画北西角。標高2 m超の標本1,471,812点のうちごく暗い、または白い画素111点を色の要確認地点として検出。計測範囲外の水深は沖側へ遷移させ、ゲーム内の着陸面は平滑化する。[地形断面](./profiles.svg)と台帳は自動検査用で、美術の検収とは区別する。
+
+波面の傾斜データは独自生成。2組の方向性を持つ波スペクトルを逆フーリエ変換し、レンダリング時に波長と進行速度の異なる層として重ねる。

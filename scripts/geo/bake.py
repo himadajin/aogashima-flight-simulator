@@ -91,6 +91,19 @@ def height(reg:Region):
         valid|=interior
     # Offshore grid has irregular edges. Leave all measured depths intact, fill exterior as deep water.
     raw[~valid]=-45
+    # Feather ONLY missing seafloor beyond the extent of the sounding survey.
+    # Hard cutoffs would draw a false polygonal reef at the survey boundary.
+    if reg.name=='aoga':
+        dist,where=ndi.distance_transform_edt(~valid,return_indices=True)
+        band=(~valid)&(dist<96/step)
+        nearest=raw[where[0][band],where[1][band]]
+        raw[band]=np.maximum(-45,np.minimum(-3,nearest)-dist[band]*step*.45)
+    else:
+        from scipy.spatial import cKDTree
+        edge=np.column_stack(np.where(valid&ndi.binary_dilation(~valid)))
+        band=(~valid)&ndi.maximum_filter(valid,size=35)
+        dist,ids=cKDTree(edge).query(np.column_stack(np.where(band)))
+        raw[band]=np.maximum(-45,np.minimum(-3,raw[edge[ids,0],edge[ids,1]])-dist*step*.65)
     if reg.step>step:
         raw=raw.reshape(raw.shape[0]//2,2,raw.shape[1]//2,2).mean(axis=(1,3))
     h=np.pad(raw,((0,1),(0,1)),constant_values=-45)
