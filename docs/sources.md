@@ -28,6 +28,8 @@ uv pip install -r scripts/geo/requirements.txt
 .venv/bin/python scripts/geo/bake.py hachi
 .venv/bin/python scripts/geo/cover.py aoga
 .venv/bin/python scripts/geo/cover.py hachi
+.venv/bin/python scripts/geo/roofs.py
+.venv/bin/python scripts/geo/profiles.py
 .venv/bin/python scripts/geo/detail.py aoga
 .venv/bin/python scripts/geo/detail.py hachi
 .venv/bin/python scripts/geo/charts.py
@@ -87,3 +89,9 @@ AW139の機体、島のマーク、塗装、計器は本作で作成。機番は
 ## 海岸と池之沢
 
 地盤の海面交点をもとに砕波の起点を配置した。近景の岩片と飛沫は演出であり、個々の岩の形状や個別衝突は地盤データと分けている。気象条件、地形の鏡像と空の表示を再利用して海面を描画。池之沢の噴気は[村の観光案内](https://www.vill.aogashima.tokyo.jp/tourism/spot.html)と空中写真を参考に、南側の開けた場所に配置した。位置・規模や時間変化は演出。
+
+## 屋根と外壁
+
+両島の屋根色を東京都の航空写真から推定。PLATEAUの輪郭を内側に縮めて画素を集計し、樹木の混入や日陰を軽減した。青ヶ島450件、八丈町9,032件で画素を確認。建物の高さはPLATEAUが基準。青ヶ島では輪郭内の航空レーザーの第一反射から屋根の方位と傾きを当てはめた。形状の候補は切妻68、寄棟16、片流れ84、平屋根扱い282。周囲の植生、機器、塔を含むため屋根型の確定資料にはならない。建物番号237は建屋と通信塔に分割し、339は低い施設としてPLATEAU処理時の下限2 mを採用。各棟の検査値を再生成するには `roofs.py` と `profiles.py` を実行し、`.cache/reports/*-roofs.csv` と `aoga-profiles.csv` を参照する。
+
+八丈町の一般家屋の屋根形、両島の窓、軒、壁面の意匠と点灯状態は推定。空港の独自造形は同地点のPLATEAUの建物7件を置き換えている。

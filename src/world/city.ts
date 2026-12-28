@@ -4,11 +4,16 @@ import {type GroundPoint,ObstaclesGrid} from './obstacles'
 // These parallel massing volumes are replaced by the detailed terminal, control tower,
 // bridge and hangar meshes. Identifiers refer to the checked-in 2024 footprint stream.
 export const AIRPORT_MODELS=new Set([4405,4443,4451,4489,5751,5768,5871])
+// Shape code and ridge rise, then the gable edges and planar panels.
+// All triples in the compressed stream are east, south, drop from ridge in cm.
+export type RoofProfile=[number,number,number[][],number[][]]
 export type Building={
   id:number
   corners:GroundPoint[]
   floors:number
   top:number
+  paint?:number
+  profile?:RoofProfile
   ground:number
   bottom:number
   height:number
@@ -16,7 +21,10 @@ export type Building={
   z:number
 }
 
-export function placeBuildings(field:HeightField,rows:number[][],obstacles:ObstaclesGrid){
+export function placeBuildings(field:HeightField,rows:number[][],obstacles:ObstaclesGrid,
+  colors?:Uint8Array,profiles?:RoofProfile[]){
+  if(colors&&colors.length!==rows.length*3||profiles&&profiles.length!==rows.length)
+    throw new Error('屋根データの件数が一致しません')
   const buildings:Building[]=[]
   for(let i=0;i<rows.length;i++){
     const row=rows[i]
@@ -44,11 +52,18 @@ export function placeBuildings(field:HeightField,rows:number[][],obstacles:Obsta
     const bottom=Math.min(center,low)-1.13,top=ground+h
     const floors=row[1]===9999||row[1]<1||h/row[1]<1.98?Math.max(1,Math.round(h/3.39)):row[1]
     obstacles.add(corners,bottom,top)
-    buildings.push({id:i,top,bottom,ground,height:h,floors,corners,x,z})
+    const n=i*3
+    const paint=colors?(colors[n]<<16)|(colors[n+1]<<8)|colors[n+2]:undefined
+    buildings.push({id:i,top,bottom,ground,height:h,floors,corners,x,z,paint,profile:profiles?.[i]})
   }
   return buildings
 }
 export async function readCity(field:HeightField,obstacles:ObstaclesGrid){
-  const bytes=await fetchBinary(field.spec.id+'-city.bin')
-  return placeBuildings(field,JSON.parse(new TextDecoder().decode(bytes)),obstacles)
+  const id=field.spec.id
+  const [bytes,colors,profiles]=await Promise.all([
+    fetchBinary(id+'-city.bin'),fetchBinary(id+'-roofs.bin'),
+    id==='aoga'?fetchBinary('aoga-profiles.bin'):undefined,
+  ])
+  const decode=(data:ArrayBuffer)=>JSON.parse(new TextDecoder().decode(data))
+  return placeBuildings(field,decode(bytes),obstacles,new Uint8Array(colors),profiles&&decode(profiles))
 }

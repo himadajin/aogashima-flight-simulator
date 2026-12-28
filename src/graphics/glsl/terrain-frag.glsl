@@ -58,7 +58,8 @@ void main(){
  vec2 coverUV=(p-uRect.xy)/extent;
  vec2 biome=texture2D(uBiomes,coverUV).rg;
  vec2 occlusion=contactLight(coverUV,extent,biome,d);
- float road=smoothstep(.48,.74,biome.g);
+ float road=smoothstep(.465,.752,biome.g);
+ float nearStreet=smoothstep(.05,.40,biome.g);
  float slope=1.-smoothstep(.41,.839,n.y);
  float forest=sat((albedo.g-min(albedo.r,albedo.b))*6.4-.22);
  float shore=1.-smoothstep(.0,5.2,vWorld.y);
@@ -113,6 +114,12 @@ void main(){
     vec3 ground=texture2D(uTurf,p*.084).rgb;
     vec3 finer=texture2D(uTurf,p*.413).rgb;
     float lawn=clamp(forest*1.47+.26*smoothstep(.005,.09,biome.r),0.,1.)*(1.-cliff);
+    float lot=(1.-lawn)*(1.-cliff)*close;
+    float gravel=texture2D(uAsphalt,p*.053+17.).r;
+    float grime=fbm(.83*p+ground.rg*.36);
+    albedo*=1.+lot*(1.22*(gravel-.401)+.83*(grime-.5)+1.01*(finer.g-.229));
+    float edge=nearStreet*lot*(.69+.31*grime);
+    albedo=mix(albedo,vec3(.311,.317,.324)*(1.+(gravel-.32)+.84*(grime-.5)),edge*.48);
     vec3 mulch=vec3(ground.g*.86,ground.g*1.24,ground.b*1.19);
     float relief=(ground.g-.234)*1.35+(finer.g-.234)*nearWeight*1.37;
     albedo=mix(albedo,albedo*(1.+relief)+mulch*.115,lawn*close);
@@ -120,9 +127,15 @@ void main(){
  }
  if (road>.01) {
     float factor=1.-smoothstep(200.,1300.,d);
-    float street=texture2D(uAsphalt,p*.095).g;
-    vec3 asphalt=vec3(.26,.282,.29)+(.089*macro)+(street-.308)*factor*.86;
-    albedo=mix(albedo,asphalt,road*(1.-shore)*mix(.84,.52,smoothstep(2.,7.,uStep)));
+    mat2 rot=mat2(.823,.568,-.568,.823);
+    float age=fbm(p*.081);
+    vec2 tire=p*.071;
+    float street=mix(texture2D(uAsphalt,tire).g,texture2D(uAsphalt,rot*tire*1.783).r,
+                     smoothstep(.27,.67,age));
+    float fine=texture2D(uAsphalt,rot*p*.498).g-.34;
+    float wear=.162*(age-.446)+(street-.308)*factor*.71+fine*factor*.385;
+    vec3 asphalt=vec3(.247,.264,.274)+wear;
+    albedo=mix(albedo,asphalt,road*(1.-shore)*mix(.91,.52,smoothstep(2.,7.,uStep)));
  }
  float shelter=siteShadow(vWorld);
  float direct=max(.0,dot(n,uSun))*vShadow*sunPatch(vWorld)*(1.-occlusion.x*.84)*shelter;

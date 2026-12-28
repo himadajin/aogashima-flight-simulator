@@ -57,37 +57,59 @@ function shader(world:World){
             float seam=abs(fract(uv.x*.49)-.5);
             float grain=texture2D(uConcrete,uv*.093).g;
             float bands=abs(fract(uv.y*2.2)-.5);
-            albedo*=.92+.27*grain-fade*.29*(1.-smoothstep(.008,.028,seam));
-            albedo*=1.-.21*fade*(1.-smoothstep(.012,.044,bands));
+            vec2 footprint=fwidth(uv)*vec2(.49,2.2);
+            vec2 detail=1.-smoothstep(vec2(.017),vec2(.205),footprint);
+            albedo*=.891+.26*grain-detail.x*.25*(1.-smoothstep(.008,.03,seam));
+            albedo*=1.-.22*detail.y*(1.-smoothstep(.013,.047,bands));
           }
           spec=.29*pow(sat(dot(reflect(dir,n),uSun)),95.)*sunlight;
         }else{
           vec2 q=fract(vData.xy);
           vec2 k=floor(vData.xy);
-          float w=n2(vec2(vData.z*547.78,191.)+k*4.1);
+          float w=n2(vec2(fract(vData.z)*547.78,191.)+k*4.1);
+          bool door=vData.z>=1.&&k.x==0.&&k.y==.0;
           float occlusion=smoothstep(.0,.13,q.y)*(1.-smoothstep(.84,1.,q.y));
           float glazing=(1.-smoothstep(.26,.28,abs(q.x-.5)))*(1.-smoothstep(.20,.24,abs(q.y-.51)));
           if(d<620.){
             float rain=texture2D(uConcrete,vData.xy*vec2(.31,.037)).g;
             float trim=abs(fract(q.x*2.)-.5);
             albedo*=.77+.48*rain;
-            albedo*=.75+.25*smoothstep(.014,.037,trim);
+            albedo*=1.-.22*(1.-smoothstep(.012,.032,trim))*(1.-smoothstep(.016,.131,fwidth(vData.x)));
+            float stains=texture2D(uConcrete,vData.xy*vec2(.87,1.229)).g;
+            albedo*=.89+.321*stains;
           }
           albedo*=.79+.21*occlusion;
           if(q.y>.842&&vData.y>.0)albedo*=.75;
           if(vData.y<0.){
             albedo*=vec3(.54,.57,.61);
-          }else if(w>.118){
+          }else if(door){
+            float jamb=abs(q.x-.5);
+            float trim=(1.-smoothstep(.201,.213,jamb))*(1.-smoothstep(.746,.759,q.y));
+            float panel=(1.-smoothstep(.165,.178,jamb))*(1.-smoothstep(.702,.723,q.y));
+            float glass=panel*step(.37,q.y)*step(jamb,.129)*step(q.y,.645);
+            vec3 wood=mix(vec3(.154,.223,.243),vec3(.35,.198,.119),w);
+            wood*=1.-.22*step(.952,fract(21.*q.x));
+            albedo=mix(albedo,vec3(.183,.198,.207),trim);
+            albedo=mix(albedo,wood,panel);
+            albedo=mix(albedo,vec3(.107,.175,.222),glass);
+            emit=.56*glass;
+            albedo+=vec3(.47)*step(.99,1.-abs(q.x-.634))*step(.24,q.y)*step(q.y,.369);
+          }else if(w>.118&&vData.z>=0.){
             vec3 r=reflect(dir,n);
             float frame=1.-smoothstep(.007,.021,abs(q.x-.5));
             float sill=1.-smoothstep(.006,.024,abs(q.y-.310));
             vec3 glass=mix(vec3(.04,.095,.125),skyBase(r)*.51,.51+.38*w);
             float blinds=smoothstep(.68,.84,w);
             glass=mix(glass,vec3(.41,.417,.41),blinds*(1.-frame));
-            glass=mix(glass,vec3(.69),max(frame,sill)*fade);
+            float lintel=max(abs(q.y-.51)/.22,abs(q.x-.5)/.273);
+            float mullion=smoothstep(.764,.801,lintel);
+            glass*=.67+.33*smoothstep(.31,.52,q.y);
+            glass=mix(glass,vec3(.55,.584,.597),max(mullion,max(frame,sill))*fade);
+            albedo*=1.-fade*.52*(1.-smoothstep(1.,1.25,lintel));
+            albedo*=1.-fade*.28*step(abs(q.x-.5),.326)*step(.73,q.y)*step(q.y,.803);
             albedo=mix(albedo,glass,glazing);
             spec=glazing*pow(sat(dot(r,uSun)),143.)*1.86*sunlight;
-            emit=glazing*smoothstep(.38,.47,w)*(1.-frame*.88)*(.37+.49*w);
+            emit=glazing*(1.-mullion)*smoothstep(.38,.47,w)*(1.-frame*.88)*(.37+.49*w);
             litWindow=mix(litWindow,vec3(.667,.874,1.),smoothstep(.68,.96,w));
           }
         }
@@ -119,25 +141,66 @@ class Block {
     const rng=random(58971*b.id+2801703)
     const points=b.corners
     const walls=wallColors[Math.floor(rng()*wallColors.length)]
-    const roof=roofColors[Math.floor(rng()*roofColors.length)]
+    const roof=b.paint||roofColors[Math.floor(rng()*roofColors.length)]
     const seed=rng()
     const w=length(points[0],points[1]),l=length(points[1],points[2])
     const pitched=points.length===4&&w>3&&l>3&&Math.max(w,l)<28&&b.height<10.9&&rng()<.86
-    const peak=pitched?clamp(Math.min(w,l)*.16,.68,b.height*.269):0
+    const peak=b.profile?b.profile[1]*.01:pitched?clamp(Math.min(w,l)*.16,.68,b.height*.269):0
     const eave=b.top-peak
     const storeyHeight=(eave-b.ground)/b.floors
     const below=(b.bottom-b.ground)/storeyHeight
+    let entry=0
+    for(let i=1;i<points.length;i++){
+      if(length(points[i],points[(i+1)%points.length])>length(points[entry],points[(entry+1)%points.length]))entry=i
+    }
     for(let i=0;i<points.length;i++){
       const left=points[i],right=points[(i+1)%points.length]
       const span=Math.max(1,Math.round(length(left,right)/3.5))
-      const base=this.add(left,b.bottom,0,below,seed,false,walls)
-      this.add(left,eave,0,b.floors,seed,false,walls)
-      this.add(right,eave,span,b.floors,seed,false,walls)
-      this.add(right,b.bottom,span,below,seed,false,walls)
+      const id=seed+(length(left,right)<1.52||b.height<2.48?-1:entry===i?1:0)
+      const base=this.add(left,b.bottom,0,below,id,false,walls)
+      this.add(left,eave,0,b.floors,id,false,walls)
+      this.add(right,eave,span,b.floors,id,false,walls)
+      this.add(right,b.bottom,span,below,id,false,walls)
       this.quad(base)
     }
-    const roofPoint=(p:GroundPoint,y:number)=>this.add(p,y,p[0]-b.x,p[1]-b.z,seed,true,roof)
-    if(pitched){
+    const a=points[entry],end=points[(entry+1)%points.length]
+    const inv=1/Math.max(.01,length(a,end))
+    const dx=(end[0]-a[0])*inv,dz=(end[1]-a[1])*inv
+    const roofPoint=(p:GroundPoint,y:number)=>this.add(p,y,
+      dx*(p[0]-b.x)+dz*(p[1]-b.z),dx*(p[1]-b.z)-dz*(p[0]-b.x),seed,true,roof)
+    if(b.profile){
+      // The measured ridge clips the original PLATEAU footprint. Fill the
+      // ends above the last storey, then create a thin lip under the cladding.
+      for(const [x,z,y,x1,z1,y1] of b.profile[2]){
+        const a:GroundPoint=[x*.01,z*.01],c:GroundPoint=[x1*.01,z1*.01]
+        const n=this.add(a,eave,0,0,seed,true,walls)
+        this.add(a,b.top-y*.01,0,peak,seed,true,walls)
+        this.add(c,b.top-y1*.01,length(a,c),peak,seed,true,walls)
+        this.add(c,eave,length(a,c),0,seed,true,walls)
+        this.quad(n)
+      }
+      for(const face of b.profile[3]){
+        const off=this.vertices.length/3
+        const outline:T.Vector2[]=[]
+        for(let k=0;k<face.length;k+=3){
+          const x=face[k]*.01,z=face[k+1]*.01
+          outline.push(new T.Vector2(x,z))
+          roofPoint([x,z],b.top-face[k+2]*.01)
+        }
+        for(const [a,c,d] of T.ShapeUtils.triangulateShape(outline,[]))this.indices.push(off+a,off+c,off+d)
+        for(let k=0;k<outline.length;k++){
+          const j=(k+1)%outline.length
+          const a=outline[k],c=outline[j]
+          const y=b.top-face[k*3+2]*.01,y1=b.top-face[j*3+2]*.01
+          const lip=0x5e6160
+          const n=this.add([a.x,a.y],y,0,0,seed,true,lip)
+          this.add([a.x,a.y],y-.151,0,.15,seed,true,lip)
+          this.add([c.x,c.y],y1-.151,1,.15,seed,true,lip)
+          this.add([c.x,c.y],y1,1,0,seed,true,lip)
+          this.quad(n)
+        }
+      }
+    }else if(pitched){
       const a=w>l?1:0
       const [p,q,r,s]=[points[a],points[a+1],points[a+2],points[(a+3)%4]]
       const first=center(p,q),second=center(r,s)

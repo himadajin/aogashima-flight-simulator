@@ -13,7 +13,8 @@ const terrain=terrainFixture()
 for(const field of [terrain.aoga,terrain.hachi]){
   const id=field.spec.id
   const obstacles=new ObstaclesGrid()
-  const buildings=placeBuildings(field,JSON.parse(data(id+'-city').toString()),obstacles)
+  const profiles=id==='aoga'?JSON.parse(data('aoga-profiles').toString()):undefined
+  const buildings=placeBuildings(field,JSON.parse(data(id+'-city').toString()),obstacles,data(id+'-roofs'),profiles)
   const cover=new Cover(field,data(id+'-cover'),buildings)
   const origin=id==='aoga'?HELIPORT:AIRPORT
   test(id+' foundations overlap the ground and do not obstruct the landing site',()=>{
@@ -26,6 +27,20 @@ for(const field of [terrain.aoga,terrain.hachi]){
       assert.ok(obstacles.hits(x,b.top,z,.05))
     }
     if(id==='aoga')assert.equal(buildings[237].height,5.25)
+  })
+  test(id+' roof palette and fitted gables cover the surveyed footprints',()=>{
+    for(const b of buildings){
+      assert.ok(b.paint)
+      if(id!=='aoga')continue
+      const [shape,rise,edges,panels]=b.profile!
+      assert.ok(shape>=0&&shape<=4&&rise<100*b.height)
+      assert.ok(panels.length)
+      for(const face of panels){
+        assert.ok(face.length>=9&&face.length%3===0)
+        for(let k=2;k<face.length;k+=3)assert.ok(Math.abs(face[k])<=rise+17)
+      }
+      if(rise>0)assert.ok(edges.length>=b.corners.length)
+    }
   })
   test(id+' canopy grid respects paved surfaces and out-of-bounds queries',()=>{
     assert.equal(cover.at(origin.x,origin.z),62)
