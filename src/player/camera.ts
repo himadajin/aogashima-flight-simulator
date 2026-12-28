@@ -77,15 +77,16 @@ export class CameraRig {
   private keepClear(f:Flight){
     const cam=this.camera.position,p=this.pivot,q=this.local
     const range=cam.distanceTo(p)
-    if(range>80||f.agl>150)return
+    if(range<.01)return
     // Sample the whole sightline and lift the boom to keep it outside a cliff.
-    for(let n=1;n<=16;n++){
-      const fraction=n/16
+    const steps=Math.max(16,Math.ceil(range/1.23))
+    for(let n=1;n<=steps;n++){
+      const fraction=n/steps
       q.lerpVectors(p,cam,fraction)
       const floor=Math.max(0,f.surface.height(q.x,q.z))+.52
       if(q.y<floor)cam.y+=(floor-q.y)/fraction
       if(f.obstacles?.hits(q.x,q.y,q.z,.25)&&n>=3){
-        cam.lerpVectors(p,cam,(n-1)/16)
+        cam.lerpVectors(p,cam,(n-1)/steps)
         break
       }
     }
@@ -150,8 +151,8 @@ export class CameraRig {
       const shot=siteDistance<2800?0:1
       if(first||this.shot!==shot||(shot===1&&c.position.distanceTo(pos)>780)){
         if(shot===0){
-          this.origin.set(a.x+30,0,a.z+21)
-          this.origin.y=Math.max(a.y,f.surface.height(this.origin.x,this.origin.z))+2.05
+          this.origin.set(a.x+23.91,0,a.z+12.27)
+          this.origin.y=Math.max(a.y,f.surface.height(this.origin.x,this.origin.z))+1.78
         }else {
           this.origin.copy(pos).addScaledVector(f.velocity,6.7)
           this.origin.x+=Math.cos(f.heading)*65
@@ -160,11 +161,13 @@ export class CameraRig {
         }
         this.shot=shot
       }
+      this.origin.y=Math.max(this.origin.y,1.72+f.surface.height(this.origin.x,this.origin.z))
+      for(let i=0;f.obstacles?.hits(this.origin.x,this.origin.y,this.origin.z,.37)&&i<40;i++)this.origin.y+=1.37
       c.position.copy(this.origin)
       c.lookAt(pos)
       c.rotateY(-this.offset*.17)
       c.rotateX(this.tilt*.17)
-      fov=clamp(1780/Math.max(1,c.position.distanceTo(pos)),2.9,51)+extra*4
+      fov=clamp(1190/Math.max(1,c.position.distanceTo(pos)),2.49,32)+extra*4
     }else if(v==='free'){
       if(first){
         const a=YXZ.setFromQuaternion(c.quaternion,'YXZ')
@@ -176,8 +179,14 @@ export class CameraRig {
       c.rotation.set(this.tilt,-this.offset,0,'YXZ')
       this.local.set(input.right,0,-input.forward).applyQuaternion(c.quaternion)
       this.local.y+=input.lift
-      this.origin.addScaledVector(this.local,dt*clamp(.72*this.origin.distanceTo(pos),4,260))
-      this.origin.y=Math.max(this.origin.y,Math.max(0,f.surface.height(this.origin.x,this.origin.z))+.4)
+      const meters=dt*clamp(.72*this.origin.distanceTo(pos),4,260)
+      const steps=Math.max(1,Math.ceil(meters/.64))
+      for(let k=0;k<steps;k++){
+        const at=this.pivot.copy(this.origin).addScaledVector(this.local,meters/steps)
+        at.y=Math.max(at.y,Math.max(0,f.surface.height(at.x,at.z))+.61)
+        if(f.obstacles?.hits(at.x,at.y,at.z,.32))break
+        this.origin.copy(at)
+      }
       c.position.copy(this.origin)
       fov=49
     }else{
@@ -214,6 +223,10 @@ export class CameraRig {
       c.position.copy(this.local).applyQuaternion(q).add(pos)
       c.quaternion.copy(q).multiply(localRotation.setFromEuler(YXZ.set(
         clamp(pitch+this.tilt+tremor*.49,-1.55,1.55),-yaw-this.offset,roll+shake*tremor*.18,'YXZ')))
+    }
+    if(!this.inside){
+      const floor=Math.max(0,f.surface.height(c.position.x,c.position.z))
+      c.position.y=Math.max(c.position.y,floor+(v==='gear'?.081:.24))
     }
     this.projection(clamp(fov/this.previousZoom,1.65,110))
     this.cut=false

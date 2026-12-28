@@ -33,3 +33,22 @@ test('controller drift stays inside the dead zone and mixed axes are bounded',()
   assert.equal(mixStick(-1,-.64,0),-1)
   assert.equal(mixStick(0,0,.9),mixStick(0,.9,0))
 })
+
+test('sight lines stay above a steep ridge when orbiting or tracking the helicopter',()=>{
+  const f=new Flight({height:(x,z)=>Math.hypot(x,z)>11?39:0})
+  f.reset('orbit')
+  f.position.set(0,12,0)
+  const body=new Object3D()
+  body.position.copy(f.position)
+  const camera=new PerspectiveCamera(51,1.53,1,140000),rig=new CameraRig(camera)
+  for(const view of ['chase','cinema','free','ground'] as const){
+    rig.switch(view)
+    for(let j=0;j<137;j++){
+      rig.look(.079,.012)
+      rig.update(f,body,1/30,{...NEUTRAL,right:1})
+      const eye=camera.position
+      assert.ok(eye.y>f.surface.height(eye.x,eye.z))
+      assert.ok(Number.isFinite(camera.quaternion.w))
+    }
+  }
+})

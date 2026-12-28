@@ -3,6 +3,7 @@ import type {World} from '../graphics/world'
 import {Flight, NEUTRAL, STEP, type Assist, type ControlMode, type Start} from '../sim/flight'
 import {clamp, localTime, skies, Weather, type Conditions, type Sky} from '../sim/weather'
 import {CameraRig, CAMERAS, CYCLE, showcase, type View} from './camera'
+import {PassengerApproach} from './passenger'
 import {Controls} from './controls'
 import {readOptions, save, type Preferences} from './options'
 import {Soundscape} from './sound'
@@ -38,7 +39,7 @@ export class Game {
   private toastTime=0
   private hideHUD=false
   private capture=false
-  private routeNotice=false
+  private readonly approach=new PassengerApproach()
   private performanceWindow:number[]=[]
   private adjustAfter=4
   private visibleFrames=0
@@ -210,7 +211,7 @@ export class Game {
     this.sum=0
     this.inspect=undefined
     this.hideHUD=false
-    this.routeNotice=false
+    this.approach.reset()
     if(recover)this.f.recover()
     else this.f.reset(start)
     this.rig.switch('chase')
@@ -260,7 +261,7 @@ export class Game {
     if(f.mode==='manual'&&this.rig.passenger)this.rig.switch('chase')
     this.clearPanels()
     this.showNote(MODES[f.mode][0]+(f.mode==='route'?'　·　'+f.goal.label:''),MODES[f.mode][1])
-    this.routeNotice=false
+    this.approach.reset()
   }
   private slider(target:HTMLInputElement){
     const setting=target.dataset.input
@@ -427,13 +428,11 @@ export class Game {
         if(rig.passenger)rig.switch('chase')
         this.showNote('手動','Joystick',1.3)
       }
-      // Joining the circuit is independent of seat selection. Warn before the turn.
-      if(rig.passenger&&f.mode==='cruise'&&f.destination==='aoga'&&f.range<3590&&f.position.z<0){
-        if(!this.routeNotice){
-          this.showNote('まもなく海側へ旋回','Orbit',4.5)
-          this.routeNotice=true
-        }
-        if(f.range<2980){f.setMode('tour');this.showNote('遊覧　 ·　 右の窓に青ヶ島','Orbit',3.8)}
+      const action=this.approach.update(f,rig.passenger)
+      if(action==='notice')this.showNote('まもなく海側へ旋回','Orbit',4.5)
+      if(action==='turn'){
+        f.setMode('tour')
+        this.showNote('遊覧　 ·　 右の窓に青ヶ島','Orbit',3.8)
       }
       for(const e of f.events){
         if(e.type==='contact'){rig.impact(e.strength);this.sound.contact(e.strength)}
