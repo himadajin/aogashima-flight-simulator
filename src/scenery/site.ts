@@ -73,6 +73,7 @@ class Windsock{
 const v=new T.Vector3()
 export class Site {
   readonly root=new T.Group()
+  readonly center=new T.Vector3()
   readonly fixed=new T.Group()
   readonly structures=new T.Group()
   private readonly socks:Windsock[]=[]
@@ -86,6 +87,7 @@ export class Site {
     this.angle=site.bearing*DEG
     this.cos=Math.cos(this.angle);this.sin=Math.sin(this.angle)
     this.root.position.set(site.x,site.y,site.z)
+    this.center.copy(this.root.position)
     this.root.rotation.y=-this.angle
     this.root.add(this.fixed,this.structures)
   }
@@ -219,7 +221,7 @@ export class Site {
     this.root.add(this.lights)
   }
   update(cam:T.PerspectiveCamera,w:Weather,bufferHeight:number){
-    const d=v.subVectors(cam.position,this.root.position).length()
+    const d=v.subVectors(cam.position,this.center).length()
     this.root.visible=d<(this.field.spec.id==='aoga'?2300:5800)
     if(!this.root.visible)return
     this.fixed.visible=d<(this.field.spec.id==='aoga'?700:2100)

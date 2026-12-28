@@ -5,6 +5,7 @@ import type { Atmosphere } from './atmosphere'
 import type { Surfaces } from './surfaces'
 import type { Sky } from './sky'
 import common from './glsl/common.glsl?raw'
+import shade from './glsl/shade.glsl?raw'
 import cloudLayer from './glsl/cloud-layer.glsl?raw'
 import vert from './glsl/terrain-vertex.glsl?raw'
 import frag from './glsl/terrain-frag.glsl?raw'
@@ -115,7 +116,7 @@ export class Land {
       uniforms:{...atmo.uniforms,...sky.uniforms,...surfaces.maps,...this.detail.uniforms,uBiomes:{value:null},
         uRect:{value:this.rect},uHeight:{value:this.map},uStep:{value:s.step},
         uColor:{value:null}},
-      vertexShader:common+vert,fragmentShader:common+cloudLayer+frag,
+      vertexShader:common+vert,fragmentShader:common+shade+cloudLayer+frag,
       side:T.DoubleSide
     })
     this.mesh=new T.Mesh(g,mat)

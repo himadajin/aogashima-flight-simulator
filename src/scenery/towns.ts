@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {random} from '../graphics/atmosphere'
 import common from '../graphics/glsl/common.glsl?raw'
+import shade from '../graphics/glsl/shade.glsl?raw'
 import clouds from '../graphics/glsl/cloud-layer.glsl?raw'
 import type {World} from '../graphics/world'
 import type {Building} from '../world/city'
@@ -33,7 +34,7 @@ function shader(world:World){
         gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*p,1.);
         #include <logdepthbuf_vertex>
       }`,
-    fragmentShader:common+clouds+`
+    fragmentShader:common+shade+clouds+`
       #include <logdepthbuf_pars_fragment>
       uniform sampler2D uConcrete;
       varying vec3 vWorld,vPaint;
@@ -46,7 +47,7 @@ function shader(world:World){
         vec3 n=normalize(cross(dFdx(ray),dFdy(ray)));
         float fade=1.-smoothstep(230.,950.,d);
         vec3 albedo=vPaint;
-        float sunlight=clamp(dot(n,uSun),0.,1.)*sunPatch(vWorld)*(1.-overcast()*.82);
+        float sunlight=clamp(dot(n,uSun),0.,1.)*sunPatch(vWorld)*siteShadow(vWorld)*(1.-overcast()*.82);
         float emit=0.;
         float spec=0.;
         vec3 litWindow=vec3(1.,.734,.39);

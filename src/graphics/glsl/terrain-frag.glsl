@@ -59,7 +59,7 @@ void main(){
  vec2 biome=texture2D(uBiomes,coverUV).rg;
  vec2 occlusion=contactLight(coverUV,extent,biome,d);
  float road=smoothstep(.48,.74,biome.g);
- float slope=1.-smoothstep(.40,.75,n.y);
+ float slope=1.-smoothstep(.41,.839,n.y);
  float forest=sat((albedo.g-min(albedo.r,albedo.b))*6.4-.22);
  float shore=1.-smoothstep(.0,5.2,vWorld.y);
  float macro=fbm(p*.052);
@@ -70,27 +70,42 @@ void main(){
 
  // Volcanic outcrops. Fixed-space planar projections prevent smears and swimming
  // across steep walls. Split vertical strata and fine rock over different spans.
- float cliff=max(shore,smoothstep(.08,.95,slope+.53*(macro-.5)));
+ float cliff=max(shore,smoothstep(.03,.84,slope+.49*(macro-.5)));
+ float bare=1.-smoothstep(.018,.145,biome.r);
+ float coast=1.-smoothstep(14.,74.,vWorld.y);
+ float exposure=max(cliff,bare*max(slope,.36*coast));
+ float pad=mix(.96,.74,coast);
+ albedo=min(albedo*pad,vec3(.70,.715,.697));
+ float quay=1.-smoothstep(145.,205.,length(p-vec2(-139.,1069.)));
+ float pavement=quay*bare*smoothstep(.63,.946,n.y)*smoothstep(1.8,3.12,vWorld.y);
+ albedo=mix(albedo,vec3(.43,.417,.39)*(1.+(texture2D(uTurf,p*.1).r-.33)*.94),pavement*.81);
+ cliff=max(cliff,exposure*.88)*(1.-pavement*.78);
  if(cliff>.001){
-    vec2 a=vWorld.zy*vec2(.018,.026),b=vWorld.xy*vec2(.018,.026);
+    float bank=fbm(vec2(p.x+p.y,vWorld.y)*.011);
+    vec2 a=vWorld.zy*vec2(.019,.029),b=vWorld.xy*vec2(.019,.029);
+    a.y+=bank*.201;
+    b.y+=bank*.201;
     float axis=smoothstep(.18,.9,abs(n.z));
     vec3 sampleA=texture2D(uRock,a).rgb, sampleB=texture2D(uRock,b).rgb;
     vec3 rocks=mix(sampleA,sampleB,axis);
     float strata=mix(texture2D(uStrata,a*.63).g,texture2D(uStrata,b*.63).g,axis);
     float warm=fbm(p*.022+vWorld.y*.038);
-    float exposed=clamp((luma(rocks)*1.57+.71*strata-.40)*(.77+.44*macro),.08,.82);
-    vec3 basalt=exposed*mix(vec3(.45,.53,.645),vec3(.969,.86,.686),smoothstep(.28,.73,warm));
+    float windward=.82+.28*macro+.20*(bank-.5);
+    float exposed=clamp((luma(rocks)*1.128+.63*strata-.259)*windward,.095,.72);
+    vec3 basalt=exposed*mix(vec3(.517,.574,.624),vec3(.902,.781,.661),smoothstep(.235,.77,warm));
     if(d<2200.){
       float close=1.-smoothstep(300.,2200.,d);
       vec2 na=texture2D(uRockN,a).rg-.5,nb=texture2D(uRockN,b).rg-.5;
       vec3 side=mix(vec3(0.,na.y,na.x),vec3(nb.x,nb.y,0.),axis);
       n=normalize(n+side*1.18*close*cliff);
       float detailA=texture2D(uRock,a*5.32).g,detailB=texture2D(uRock,b*5.32).g;
-      basalt*=1.+(mix(detailA,detailB,axis)-.35)*close*.97;
+      basalt*=1.+(mix(detailA,detailB,axis)-.41)*close*1.37;
+      float minerals=texture2D(uStrata,mix(a,b,axis)*vec2(4.3,8.)).g;
+      basalt*=1.+(minerals-.326)*close*.79;
     }
     float wet=1.-smoothstep(.41,4.+macro*1.45,vWorld.y);
     basalt*=mix(1.,.36,wet);
-    albedo=mix(albedo,basalt,cliff*.96);
+    albedo=mix(albedo,basalt,cliff*.989);
  }
  if(d<850.){
     float close=1.-smoothstep(130.,850.,d);
@@ -109,7 +124,8 @@ void main(){
     vec3 asphalt=vec3(.26,.282,.29)+(.089*macro)+(street-.308)*factor*.86;
     albedo=mix(albedo,asphalt,road*(1.-shore)*mix(.84,.52,smoothstep(2.,7.,uStep)));
  }
- float direct=max(.0,dot(n,uSun))*vShadow*sunPatch(vWorld)*(1.-occlusion.x*.84);
+ float shelter=siteShadow(vWorld);
+ float direct=max(.0,dot(n,uSun))*vShadow*sunPatch(vWorld)*(1.-occlusion.x*.84)*shelter;
  // Retain a fine canopy and forest shadow texture beyond the last individual tree.
  float farWood=growth*smoothstep(450.,1300.,d);
  float tips=fbm(p*.291);
@@ -117,7 +133,7 @@ void main(){
  direct*=1.-farWood*(.37-.33*tips);
  vec3 skyTint=mix(vec3(.22,.318,.50),vec3(.52,.64,.754),uDay);
  vec3 sun=direct*sunRGB()*(1.-overcast()*.79)*1.06;
- vec3 lit=albedo*(skyTint*(.556+.444*n.y)+sun);
+ vec3 lit=albedo*(skyTint*(.556+.444*n.y)*(.819+.181*shelter)+sun);
  lit*=mix(.26,1.,max(uDay,.72*uLow))*(1.-.18*uRain);
  // Directional ambient occlusion at building/forest edges.
  lit*=1.-occlusion.y*mix(.34,.03,smoothstep(450.,1400.,d));

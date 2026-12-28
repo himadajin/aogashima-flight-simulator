@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {port} from '../scenery/port'
 import {radioMast} from '../scenery/mast'
 import {airfields} from '../scenery/airfields'
 import type {Site} from '../scenery/site'
@@ -61,9 +62,19 @@ export class World {
     this.vegetation=new Vegetation(this,covers)
     this.scene.add(this.vegetation.group)
     this.towns=buildings.map(city=>new Town(this,city))
-    for(const town of this.towns)this.scene.add(town.group)
-    this.sites=[...airfields(this),radioMast(this)]
-    for(const s of this.sites)this.scene.add(s.root)
+    const shade=this.atmo.shadows
+    for(const town of this.towns){
+      this.scene.add(town.group)
+      shade.capture(town.group)
+    }
+    this.sites=[...airfields(this),radioMast(this),port(this)]
+    for(const s of this.sites){
+      this.scene.add(s.root)
+      shade.capture(s.fixed)
+      shade.capture(s.structures)
+      for(const item of s.root.children)if(item instanceof T.InstancedMesh)shade.capture(item)
+      shade.receive(s.root)
+    }
     await this.islands.aoga.texture(true)
   }
   resize(){
@@ -80,6 +91,7 @@ export class World {
     cam.updateMatrixWorld()
     this.atmo.update(weather,cam.position,this.quality,body,rpm)
     this.environment.update(r,this.scene,weather)
+    this.atmo.shadows.update(r,cam,this.terrain,weather,this.quality)
     this.sky.render(r,cam,this.quality)
     this.sunlight.target.position.copy(body)
     this.sunlight.position.copy(weather.sun).multiplyScalar(20).add(body)

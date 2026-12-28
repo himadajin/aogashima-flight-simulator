@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Weather } from '../sim/weather'
+import {Shadows} from './shadows'
 import { EARTH_RADIUS } from '../world/terrain'
 
 export const random=(seed=123)=>{
@@ -24,7 +25,9 @@ function noiseMap() {
 }
 
 export class Atmosphere {
+  readonly shadows=new Shadows()
   readonly uniforms={
+    ...this.shadows.uniforms,
     uNoise:{value:noiseMap()},
     uSun:{value:new T.Vector3()},
     uTime:{value:0},

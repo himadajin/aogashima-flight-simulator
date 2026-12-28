@@ -3,6 +3,7 @@ import {type Cover} from '../world/cover'
 import type {World} from '../graphics/world'
 import {random} from '../graphics/atmosphere'
 import common from '../graphics/glsl/common.glsl?raw'
+import shade from '../graphics/glsl/shade.glsl?raw'
 import clouds from '../graphics/glsl/cloud-layer.glsl?raw'
 
 const vertex=common+`
@@ -47,7 +48,7 @@ const vertex=common+`
     gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*p,1.);
     #include <logdepthbuf_vertex>
   }`
-const fragment=common+clouds+`
+const fragment=common+shade+clouds+`
   #include <logdepthbuf_pars_fragment>
   varying vec2 vUV;
   varying vec3 vPosition,vNorm;
@@ -63,7 +64,7 @@ const fragment=common+clouds+`
     float d=length(dir);
     dir/=d;
     float shade=max(.0,dot(normalize(vNorm),uSun));
-    float sun=sunPatch(vPosition)*(.21+shade*.76)*(1.-overcast()*.79);
+    float sun=sunPatch(vPosition)*siteShadow(vPosition)*(.21+shade*.76)*(1.-overcast()*.79);
     float ambient=mix(.39,1.,smoothstep(.10,.89,vMix.z));
     float shadow=1.-smoothstep(.1,.6,vMix.z);
     sun*=1.-.63*shadow;

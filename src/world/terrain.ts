@@ -1,3 +1,4 @@
+import {quayHeight,quayBase} from './quays'
 /** Local map grid, right handed, metres. East is +X, North is -Z, Y is altitude. */
 export type Island = 'aoga' | 'hachi'
 export interface GridSpec {
@@ -82,9 +83,20 @@ export class Terrain implements Surface {
   constructor(readonly aoga:HeightField, readonly hachi:HeightField) {
     const h=HELIPORT
     gradePad(aoga,h.x,h.z,h.y,35,54,h.bearing,2)
+    const s=aoga.spec
+    for(let row=0;row<s.rows;row++){
+      const z=s.z+(row+.5)*s.step
+      if(z<910||z>1248)continue
+      for(let col=0;col<s.cols;col++){
+        const x=s.x+(col+.5)*s.step
+        if(x<-310||x>0)continue
+        const i=row*s.cols+col
+        aoga.data[i]=Math.round(32*quayBase(x,z,aoga.data[i]/32))
+      }
+    }
   }
   height(x:number,z:number):number {
-    return z<-35000 ? this.hachi.at(x,z) : this.aoga.at(x,z)
+    return z<-35000 ? this.hachi.at(x,z) : quayHeight(x,z,this.aoga.at(x,z))
   }
   static async load() {
     const [a,h]=await Promise.all([HeightField.load('aoga'),HeightField.load('hachi')])

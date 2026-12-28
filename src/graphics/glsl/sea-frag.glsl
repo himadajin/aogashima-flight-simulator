@@ -54,7 +54,7 @@ void main(){
  float fr=.026+.97*pow(1.-sat(dot(-dir,n)),4.4);
  vec3 reflected=skyBase(rf);
  float fleck=sat(dot(rf,uSun));
- float light=sunPatch(vWorld);
+ float light=sunPatch(vWorld)*siteShadow(vWorld);
  float sunlight=light*(1.-overcast()*.84)*smoothstep(-.055,.09,uSun.y);
  float sunSpread=1.-smoothstep(.0,.36,rough);
  float sunGlint=pow(fleck,540.+sunSpread*630.)*1.28+pow(fleck,72.)*.29;

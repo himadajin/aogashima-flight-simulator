@@ -12,3 +12,11 @@ test('obstacle height and concave footprint at a grid boundary',()=>{
   assert.ok(grid.hits(46,100.05,-47,.35))
   assert.ok(!grid.hits(46,90,-47,.1))
 })
+
+test('a diagonal cable is an obstacle only near the wire',()=>{
+  const g=new ObstaclesGrid()
+  g.segment([-80,42,1098],[-105,28,1156],.08)
+  assert.ok(g.hits(-92.5,35,1127,.2))
+  assert.ok(!g.hits(-92.5,30,1127,1))
+  assert.ok(!g.hits(-84,41,1147,.5))
+})

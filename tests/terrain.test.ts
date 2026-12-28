@@ -18,3 +18,10 @@ test('pad and collision surface agree within 5 cm',()=>{
 test('a truncated height grid is rejected before use',()=>{
   assert.throws(()=>decodeHeights(GRIDS.aoga,new ArrayBuffer(200)))
 })
+
+test('pier decks meet the height query even at their seaward edge',()=>{
+  for(const [x,z,y] of [[-285.7,1091.8,2.90],[-181.2,1219.4,2.97]]){
+    assert.ok(Math.abs(world.height(x,z)-y)<.01)
+    assert.ok(world.height(x-8,z+11)<0)
+  }
+})

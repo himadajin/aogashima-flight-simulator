@@ -4,6 +4,7 @@ import type { Land } from './land'
 import type { Atmosphere } from './atmosphere'
 import type { Sky } from './sky'
 import common from './glsl/common.glsl?raw'
+import shade from './glsl/shade.glsl?raw'
 import cloudLayer from './glsl/cloud-layer.glsl?raw'
 import vert from './glsl/sea-vertex.glsl?raw'
 import frag from './glsl/sea-frag.glsl?raw'
@@ -39,7 +40,7 @@ export class Sea {
     geo.setIndex(indices)
     const mat=new T.ShaderMaterial({
       uniforms:{...atmo.uniforms,...sky.uniforms,uWaves:{value:null},uCoast:{value:shore.map},uArea:{value:shore.rect}},
-      vertexShader:common+vert,fragmentShader:common+cloudLayer+frag,side:T.DoubleSide
+      vertexShader:common+vert,fragmentShader:common+shade+cloudLayer+frag,side:T.DoubleSide
     })
     this.mesh=new T.Mesh(geo,mat)
     this.mesh.frustumCulled=false
