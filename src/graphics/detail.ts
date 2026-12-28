@@ -123,7 +123,7 @@ export class Detail {
     for(const tile of this.activeGrids){
       const used=tile.reliefUsed??0
       if(used<now&&(this.activeGrids.size>5||now-used>4500)){
-        this.field.relief.data.delete(tile.id)
+        this.field.relief.drop(tile.id)
         tile.height?.dispose()
         tile.height=undefined
         this.activeGrids.delete(tile)

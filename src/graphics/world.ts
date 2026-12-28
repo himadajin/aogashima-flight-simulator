@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {Coast} from '../scenery/shore'
 import {port} from '../scenery/port'
 import {radioMast} from '../scenery/mast'
 import {airfields} from '../scenery/airfields'
@@ -33,6 +34,7 @@ export class World {
   sites:Site[]=[]
   towns:Town[]=[]
   vegetation?:Vegetation
+  coast?:Coast
   quality=1
   constructor(canvas:HTMLCanvasElement,readonly terrain:Terrain) {
     const r=this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,
@@ -59,6 +61,8 @@ export class World {
     const buildings=await Promise.all([this.terrain.aoga,this.terrain.hachi].map(field=>readCity(field,this.obstacles)))
     const covers=await Promise.all([this.terrain.aoga,this.terrain.hachi].map((field,i)=>Cover.load(field,buildings[i])))
     for(const cover of covers)this.islands[cover.field.spec.id].mesh.material.uniforms.uBiomes.value=cover.texture
+    this.coast=new Coast(this)
+    this.scene.add(this.coast.group)
     this.vegetation=new Vegetation(this,covers)
     this.scene.add(this.vegetation.group)
     this.towns=buildings.map(city=>new Town(this,city))
@@ -100,8 +104,9 @@ export class World {
     this.ambient.intensity=.12+weather.daylight*1.16
     islands.aoga.update(cam,this.quality)
     islands.hachi.update(cam,this.quality)
-    this.sea.nearest(cam.position.z<-35000?islands.hachi:islands.aoga)
+    this.sea.nearest(cam.position.z<-35000?islands.hachi:islands.aoga,r,cam,this.quality)
     this.vegetation?.update(cam,this.quality)
+    this.coast?.update(cam,r.domElement.height)
     for(const city of this.towns)city.update(cam,this.quality,weather.range)
     for(const site of this.sites)site.update(cam,weather,r.domElement.height)
     r.render(this.scene,cam)

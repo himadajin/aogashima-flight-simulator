@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {Reflection} from './reflection'
 import { dataURL } from '../world/terrain'
 import type { Land } from './land'
 import type { Atmosphere } from './atmosphere'
@@ -10,6 +11,7 @@ import vert from './glsl/sea-vertex.glsl?raw'
 import frag from './glsl/sea-frag.glsl?raw'
 
 export class Sea {
+  private readonly reflection=new Reflection()
   readonly mesh:T.Mesh<T.BufferGeometry,T.ShaderMaterial>
   async load(){
     const response=await fetch(dataURL('waves.bin'))
@@ -39,14 +41,15 @@ export class Sea {
     geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
     geo.setIndex(indices)
     const mat=new T.ShaderMaterial({
-      uniforms:{...atmo.uniforms,...sky.uniforms,uWaves:{value:null},uCoast:{value:shore.map},uArea:{value:shore.rect}},
+      uniforms:{...atmo.uniforms,...sky.uniforms,...this.reflection.uniforms,uWaves:{value:null},uCoast:{value:shore.map},uArea:{value:shore.rect}},
       vertexShader:common+vert,fragmentShader:common+shade+cloudLayer+frag,side:T.DoubleSide
     })
     this.mesh=new T.Mesh(geo,mat)
     this.mesh.frustumCulled=false
     this.mesh.renderOrder=2
   }
-  nearest(land:Land){
+  nearest(land:Land,r:T.WebGLRenderer,cam:T.PerspectiveCamera,q:number){
+    this.reflection.render(r,cam,land,q)
     this.mesh.material.uniforms.uArea.value=land.rect
     this.mesh.material.uniforms.uCoast.value=land.map
   }

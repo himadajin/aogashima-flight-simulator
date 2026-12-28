@@ -1,5 +1,7 @@
 #include <logdepthbuf_pars_fragment>
-uniform sampler2D uCoast,uWaves;
+uniform sampler2D uCoast,uWaves,uMirror;
+uniform vec2 uFocal;
+uniform float uMirrorWeight;
 uniform vec4 uArea;
 varying vec3 vWorld;
 varying float vHeight;
@@ -53,6 +55,21 @@ void main(){
  rf.y=abs(rf.y);
  float fr=.026+.97*pow(1.-sat(dot(-dir,n)),4.4);
  vec3 reflected=skyBase(rf);
+ // Reuse the same moving clouds that are visible through the windscreen.
+ vec3 toSky=mat3(viewMatrix)*rf;
+ vec2 skyUV=.5+toSky.xy*uFocal*.5/max(.01,-toSky.z);
+ float margin=max(abs(skyUV.x-.5),abs(skyUV.y-.5));
+ float skyWeight=(1.-smoothstep(.413,.50,margin))*smoothstep(.057,.27,-toSky.z);
+ reflected=mix(reflected,texture2D(uSky,skyUV).rgb,.79*skyWeight);
+ float crag=0.;
+ if(uMirrorWeight>.01 && fr>.037){
+   vec2 plane=(gl_FragCoord.xy/uPixels-.5)*.883+.5;
+   vec3 slope=mat3(viewMatrix)*vec3(n.x,0.,n.z);
+   vec2 offset=vec2(slope.x*.126,-slope.z*.247+normal.x*.069)*(.76+rough*.39);
+   vec4 mirror=texture2D(uMirror,plane+offset);
+   crag=mirror.a*uMirrorWeight*(1.-rough*.37);
+   reflected=mix(reflected,mirror.rgb/max(.12,mirror.a),crag);
+ }
  float fleck=sat(dot(rf,uSun));
  float light=sunPatch(vWorld)*siteShadow(vWorld);
  float sunlight=light*(1.-overcast()*.84)*smoothstep(-.055,.09,uSun.y);
@@ -60,28 +77,43 @@ void main(){
  float sunGlint=pow(fleck,540.+sunSpread*630.)*1.28+pow(fleck,72.)*.29;
  sunGlint+=pow(fleck,3200.)*2.;
  float clear=smoothstep(-.05,.36,uSun.y);
- vec3 base=mix(vec3(.01,.044,.088),vec3(.006,.125,.232),uDay);
- base+=vec3(.016,.128,.184)*clear*(.4+.6*calm);
- base*=.55+.51*light;
- float shallow=exp(-depth*.125)*(1.-smoothstep(35.,44.,depth));
- vec3 shoals=vec3(.038,.56,.562)*(.52+.6*light)*(.29+.71*uDay);
+ vec3 base=mix(vec3(.009,.039,.073),vec3(.004,.113,.221),uDay);
+ base+=vec3(.021,.138,.192)*clear*(.33+.73*calm);
+ base*=.42+.65*light;
+ base*=.982-.26*crag;
+ float shallow=exp(-depth*.108)*(1.-smoothstep(35.,44.,depth));
+ vec3 shoals=vec3(.047,.527,.525)*(.31+.69*light)*(.184+.816*uDay);
  base=mix(base,shoals,shallow);
  float swell=fbm((p-uWeatherOffset*.44)*.028);
  base*=.86+.24*swell+.12*sat(vHeight);
  vec3 water=mix(base,reflected,fr*.78+.044);
- water+=sunRGB()*sunGlint*sunlight;
+ water+=sunRGB()*sunGlint*sunlight*(1.-crag);
  water+=vec3(.76,.863,1.)*pow(sat(dot(rf,-uSun)),780.)*.72*(1.-uDay)*(1.-overcast());
  // White crests off volcanic rock. The surf advances with the swell.
  float foam=0.;
  if(depth<15.||wash>.0||wind>5.) {
-   float ripple=fbm(p*.36-uWeatherOffset*.093);
-   float line=depth+sin(uTime*1.5+swell*4.)*.73-swell*4.4;
-   float surf=1.-smoothstep(-.2,3.+wind*.19,line);
-   foam=surf*smoothstep(.29,.64,ripple+.3*surf);
-   foam+=smoothstep(.65,.81,ripple)*smoothstep(5.,14.,wind)*smoothstep(.31,.75,swell)*.81;
-   foam+=wash*smoothstep(.26,.72,ripple)*(.56+.39*sin(r*.68-uTime*1.6));
+   vec2 current=p-uWeatherOffset*.11;
+   float ripple=fbm(current*.37);
+   float lace=n2(current*2.67+normal*1.25);
+   float detail=mix(ripple,.29*ripple+.49*lace+.22*n2(p*10.+uTime*.32),1.-smoothstep(.25,1.5,pix));
+   if(depth<15.){
+     float turbulence=fbm(p*.056+normal*.221);
+     float phase=depth*1.08+uTime*1.58+turbulence*7.2;
+     float crest=.5+.5*sin(phase+1.14*swell);
+     float release=1.-smoothstep(.2,6.2+wind*.166,depth);
+     float white=release*(.36+.51*crest+.28*turbulence);
+     float filaments=smoothstep(.34,.77,detail*.78+ripple*.22+.24*white);
+     float sheet=1.-smoothstep(-.13,1.54+wind*.101,depth-.69*crest+.47*normal.y);
+     foam=(.19+.82*filaments)*white+sheet*(.17+.59*detail);
+     water+=vec3(.067,.237,.214)*release*release*sat(light+.17)*uDay;
+     water*=mix(.73,1.,smoothstep(.03,2.4,depth));
+   }
+   float whitecap=smoothstep(.631,.825,ripple)*smoothstep(4.1,14.,wind);
+   foam+=whitecap*smoothstep(.29,.78,swell)*smoothstep(-.2,.55,vHeight+.27)*.83;
+   foam+=wash*smoothstep(.24,.73,detail+.17*(ripple-.5))*(.43+.31*sin(r*.84-uTime*2.7));
  }
- water=mix(water,vec3(.88,.953,1.)*(.14+.84*uDay),sat(foam));
+ vec3 aerated=mix(vec3(.549,.682,.741),vec3(.935,.976,1.),light);
+ water=mix(water,aerated*(.14+.843*uDay),sat(foam));
  float shadow=length(p-uRotor.xz+uSun.xz*uRotor.y/max(.22,uSun.y));
  water*=1.-(.32*(1.-smoothstep(.9,5.,shadow))+.12*(1.-smoothstep(5.,7.,shadow)))*sunlight*(1.-smoothstep(10.,170.,uRotor.y));
  float horizon=1.-exp(-d/max(1500.,uRange)*1.3);

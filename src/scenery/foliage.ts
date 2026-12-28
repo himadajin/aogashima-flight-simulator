@@ -21,6 +21,7 @@ const vertex=common+`
     float scale=1.-smoothstep(uRadius*.58,uRadius,dist);
     float id=floor(shape),s=fract(shape);
     float blade=step(5.5,id);
+    scale*=smoothstep(.12,.36+root.w*.19,dist);
     float h=root.w*(.38+.62*scale);
     float width=(id<3.5?.75+s*.37:1.16+s*.48)*h;
     if(id==2.)width*=.71;
@@ -36,8 +37,8 @@ const vertex=common+`
     float wash=uRotor.w*(1.-smoothstep(5.,23.,length(rotor)))*(1.-smoothstep(5.,32.,uRotor.y-root.y));
     bend+=normalize(rotor+vec2(.0001))*(.38+.061*sway)*wash*h*uv.y*blade;
     float offset=id==1.?-.29:0.;
-    vPosition=root.xyz+right*((position.x+offset)*width)+up*h*(uv.y-.116-.4*overhead);
-    vPosition.y+=overhead*h*.58-.18*(1.-blade)*scale;
+    vPosition=root.xyz+right*((position.x+offset)*width)+up*h*(uv.y-.158-.4*overhead);
+    vPosition.y+=overhead*h*.51-.22*(1.-blade)*scale;
     vPosition.xz+=bend;
     vec3 p=vPosition-uEye;
     p.y-=dot(p.xz,p.xz)*uEarth;
@@ -79,7 +80,7 @@ const fragment=common+shade+clouds+`
 
 const CHUNK=120
 const empty=new Float32Array()
-interface Tile {time:number;data:Float32Array;volume:T.Sphere}
+interface Tile {time:number;data:Float32Array;volume:T.Sphere;revision:number}
 class Grove {
   private cache=new Map<number,Tile>()
   private readonly attr:T.InstancedInterleavedBuffer
@@ -90,6 +91,7 @@ class Grove {
   private readonly last=new T.Vector3(-100000,0,0)
   private readonly lastQ=new T.Quaternion()
   private age=0
+  private revision=-1
   private step:number
   constructor(w:World,readonly info:Cover,atlas:T.Texture,private near:boolean){
     const count=near?52000:160000
@@ -132,14 +134,16 @@ class Grove {
         h=(code/3)*(.82+.44*rng())
         shape=(h>3.54?Math.floor(rng()*4):4+Math.floor(rng()*2))+seed
       }
-      const y=field.at(x,z)
+      const y=field.baseAt(x,z)
       if(y<1.32)continue
+      if(this.near&&field.spec.id==='aoga'&&(
+        Math.abs(field.baseAt(x+.44,z)-y)>.31||Math.abs(field.baseAt(x,z+.44)-y)>.31))continue
       low=Math.min(low,y)
       high=Math.max(high,y+h)
       points.push(x,y,z,h,shape)
     }
     const center=new T.Vector3(x0+d/2,(low+high)/2,z0+d/2)
-    return {time:this.age,data:points.length?new Float32Array(points):empty,
+    return {time:this.age,revision:-1,data:points.length?new Float32Array(points):empty,
       volume:new T.Sphere(center,points.length?Math.hypot(d*.75,(high-low)*.5)+13:0)}
   }
   update(cam:T.PerspectiveCamera,q:number){
@@ -152,7 +156,10 @@ class Grove {
       return
     }
     if(this.near&&this.info.field.at(p.x,p.z)+185<p.y){this.mesh.visible=false;this.range.value=0;return}
-    if(p.distanceToSquared(this.last)<(this.near?.83:36)&&cam.quaternion.angleTo(this.lastQ)<.056&&radius===this.range.value)return
+    const surface=this.info.field
+    const revision=surface.relief?.revision??0
+    if(revision===this.revision&&p.distanceToSquared(this.last)<(this.near?.83:36)&&cam.quaternion.angleTo(this.lastQ)<.056&&radius===this.range.value)return
+    this.revision=revision
     this.range.value=radius
     this.age++
     this.clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
@@ -182,6 +189,12 @@ class Grove {
     for(const block of blocks){
       const source=block.data
       if(offset+source.length>dest.length)break
+      // A tile may have been generated before the 50 cm terrain arrived.
+      // Re-anchor only nearby clumps whenever the residual cache changes.
+      if(surface.relief&&revision!==block.revision&&p.distanceTo(block.volume.center)<165+block.volume.radius){
+        for(let i=0;i<source.length;i+=5)source[i+1]=surface.at(source[i],source[i+2])
+        block.revision=revision
+      }
       dest.set(source,offset);offset+=source.length
     }
     this.attr.clearUpdateRanges()
