@@ -1,3 +1,4 @@
+import {WetGlass} from '../aircraft/windows'
 import {FrameBudget} from './budget'
 import {Aircraft} from '../aircraft/aircraft'
 import type {World} from '../graphics/world'
@@ -23,6 +24,7 @@ export class Game {
   readonly sound=new Soundscape()
   readonly f:Flight
   readonly heli:Aircraft
+  readonly glass:WetGlass
   readonly rig:CameraRig
   readonly input:Controls
   readonly panels:Dialog[]=[]
@@ -56,6 +58,7 @@ export class Game {
     this.f.obstacles=world.obstacles
     this.rig=new CameraRig(world.camera)
     this.heli=new Aircraft(world.atmo)
+    this.glass=new WetGlass(world.atmo)
     world.scene.add(this.heli.root)
     ui.innerHTML='<div id="base"></div><div id="layer"></div><div id="toast" role="status" aria-live="polite"></div>'
     this.base=ui.querySelector('#base')!
@@ -473,6 +476,7 @@ export class Game {
     }else this.flightStep(dt)
     this.inspect?.(this)
     world.draw(w,heli.root.position,f.rotorRPM)
+    if(heli.cabin.visible)this.glass.draw(world.renderer,world.camera,heli.root,f)
     if(this.current&&this.screen!=='title')this.sound.silence()
     else this.sound.update(f,w,this.rig,this.screen==='title'?.16:this.screen==='photo'?.07:1)
     if(this.capture)this.takePicture()

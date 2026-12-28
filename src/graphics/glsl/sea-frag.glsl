@@ -116,9 +116,7 @@ void main(){
  water=mix(water,aerated*(.14+.843*uDay),sat(foam));
  float shadow=length(p-uRotor.xz+uSun.xz*uRotor.y/max(.22,uSun.y));
  water*=1.-(.32*(1.-smoothstep(.9,5.,shadow))+.12*(1.-smoothstep(5.,7.,shadow)))*sunlight*(1.-smoothstep(10.,170.,uRotor.y));
- float horizon=1.-exp(-d/max(1500.,uRange)*1.3);
+ float horizon=mistAmount(d,.0);
  water=mix(water,skyBase(vec3(dir.x,.0,dir.z)),horizon*.87);
- float camInCloud=smoothstep(uBase-130.,uBase+100.,uEye.y)*(1.-smoothstep(uBase+uDepth*.75,uBase+uDepth,uEye.y));
- water=mix(water,skyBase(dir),camInCloud*overcast()*(1.-exp(-d*.002)));
  gl_FragColor=vec4(applyClouds(water,dir,d),1.);
 }

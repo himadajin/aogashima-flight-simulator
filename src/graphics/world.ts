@@ -1,3 +1,4 @@
+import {Rain} from './rain'
 import * as T from 'three'
 import {Coast} from '../scenery/shore'
 import {port} from '../scenery/port'
@@ -27,6 +28,7 @@ export class World {
   readonly atmo=new Atmosphere()
   readonly environment=new Environment(this.atmo)
   readonly sky=new Sky(this.atmo)
+  readonly rain=new Rain(this.atmo)
   readonly islands:{aoga:Land,hachi:Land}
   readonly surfaces=new Surfaces()
   readonly sea:Sea
@@ -56,7 +58,7 @@ export class World {
     const b=new Land(terrain.hachi,this.atmo,this.sky,this.surfaces)
     this.islands={aoga:a,hachi:b}
     this.sea=new Sea(this.atmo,this.sky,a)
-    this.scene.add(a.mesh,b.mesh,this.sea.mesh,this.sunlight,this.sunlight.target,this.ambient)
+    this.scene.add(a.mesh,b.mesh,this.sea.mesh,this.rain.mesh,this.sunlight,this.sunlight.target,this.ambient)
     this.resize()
   }
   async load(){
@@ -112,6 +114,7 @@ export class World {
     this.sea.nearest(cam.position.z<-35000?islands.hachi:islands.aoga,r,cam,this.quality)
     this.fittings?.update(cam,this.quality)
     this.vegetation?.update(cam,this.quality)
+    this.rain.update(weather,cam.position,this.quality)
     this.coast?.update(cam,r.domElement.height)
     for(const city of this.towns)city.update(cam,this.quality,weather.range)
     for(const site of this.sites)site.update(cam,weather,r.domElement.height)

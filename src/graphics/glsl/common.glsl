@@ -52,7 +52,8 @@ float mistAmount(float d,float h){
  float altitude=smoothstep(uBase,uBase+uDepth*.65,h);
  float veil=1.-exp(-d/max(600.,uRange)*1.31);
  float clouds=smoothstep(uBase-100.,uBase+120.,uEye.y)*(1.-smoothstep(uBase+uDepth*.7,uBase+uDepth,uEye.y));
- return sat(veil*(1.-.44*altitude)+clouds*smoothstep(.56,.92,uCover)*.92*(1.-exp(-d*.004)));
+ float dim=clouds*smoothstep(.56,.92,uCover)*.52*(1.-exp(-d*.004));
+ return sat(mix(veil*(1.-.44*altitude),1.,dim));
 }
 vec3 haze(vec3 color,vec3 dir,float d,float height){
  vec3 veil=skyBase(normalize(vec3(dir.x,max(.02,dir.y*.45),dir.z)));

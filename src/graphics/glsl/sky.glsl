@@ -54,14 +54,19 @@ void main(){
  vec3 light=vec3(0.);
  if(finish>start && uCover>.08) {
   float count=12.+floor(uQuality*20.);
-  float stepLen=(finish-start)/count;
-  float t=start+stepLen*(speck*.81+.095);
+  float focus=(1.-smoothstep(.0,1900.,start))*.924;
+  float prev=start;
   vec3 sun=normalize(vec3(uSun.x,max(.18,uSun.y),uSun.z));
   vec3 shade=mix(vec3(.036,.065,.106),mix(vec3(.37,.48,.615),vec3(.39,.423,.475),overcast()),uDay);
   shade=mix(shade,vec3(.36,.30,.385),uLow*.85);
   vec3 direct=mix(vec3(.108,.15,.225),mix(sunRGB(),vec3(1.),.16)*1.17,dusk);
   for(int i=0;i<32;i++){
-   if(t>=finish || trans<.015)break;
+   if(float(i)>=count || trans<.015)break;
+   float u=(float(i)+1.)/count;
+   float end=mix(start,finish,mix(u,u*u,focus));
+   float stepLen=end-prev;
+   float t=prev+stepLen*(speck*.81+.095);
+   prev=end;
    vec3 p=uEye+rd*t;
    float h=(p.y-uBase)/uDepth+.16*(n2(p.xz*.0016-uWeatherOffset*.0016)-.55);
    float density=weather(p);
@@ -81,10 +86,14 @@ void main(){
      trans*=1.-alpha;
     }
    }
-   t+=stepLen;
   }
  }
  sky=sky*trans+light;
+ float inside=smoothstep(uBase-13.,uBase+164.,uEye.y)*
+   (1.-smoothstep(uBase+.695*uDepth,uBase+uDepth,uEye.y))*smoothstep(.71,.946,uCover);
+ vec3 vapour=mix(vec3(.06,.085,.119),vec3(.592,.645,.703),uDay)*(.943+.085*rd.y);
+ sky=mix(sky,vapour,inside*.56);
+ trans*=1.-inside;
  vec4 outColor=vec4(sky+(speck-.5)/255.,1.-trans);
  vec3 prev=uBack*rd;
  vec2 coords=prev.xy/(-prev.z*uScale)*.5+.5;
