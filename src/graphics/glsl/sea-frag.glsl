@@ -116,6 +116,7 @@ void main(){
  water=mix(water,aerated*(.14+.843*uDay),sat(foam));
  float shadow=length(p-uRotor.xz+uSun.xz*uRotor.y/max(.22,uSun.y));
  water*=1.-(.32*(1.-smoothstep(.9,5.,shadow))+.12*(1.-smoothstep(5.,7.,shadow)))*sunlight*(1.-smoothstep(10.,170.,uRotor.y));
+ water+=aircraftLight(vWorld)*(.12+uNight*.31)*(.36+foam+sat(vHeight*.66+.44));
  float horizon=mistAmount(d,.0);
  water=mix(water,skyBase(vec3(dir.x,.0,dir.z)),horizon*.87);
  gl_FragColor=vec4(applyClouds(water,dir,d),1.);

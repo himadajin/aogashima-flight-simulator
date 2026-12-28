@@ -1,3 +1,4 @@
+import {nightLights} from '../scenery/windows'
 import {Rain} from './rain'
 import * as T from 'three'
 import {Coast} from '../scenery/shore'
@@ -37,6 +38,7 @@ export class World {
   readonly obstacles=new ObstaclesGrid()
   sites:Site[]=[]
   towns:Town[]=[]
+  lamps?:T.Points
   fittings?:Fittings
   vegetation?:Vegetation
   coast?:Coast
@@ -76,6 +78,8 @@ export class World {
       this.scene.add(town.group)
       shade.capture(town.group)
     }
+    this.lamps=nightLights(this,buildings)
+    this.scene.add(this.lamps)
     this.fittings=new Fittings(this,buildings)
     this.scene.add(this.fittings.group)
     this.sites=[...airfields(this),radioMast(this),port(this),...communities(this)]
@@ -105,10 +109,16 @@ export class World {
     this.atmo.shadows.update(r,cam,this.terrain,weather,this.quality)
     this.sky.render(r,cam,this.quality)
     this.sunlight.target.position.copy(body)
-    this.sunlight.position.copy(weather.sun).multiplyScalar(20).add(body)
-    this.sunlight.intensity=weather.daylight*(2.48-weather.rainfall*1.95)
-    this.sunlight.color.setRGB(1,1-weather.lowSun*.58,1-weather.lowSun*.85)
-    this.ambient.intensity=.12+weather.daylight*1.16
+    const afterDark=weather.sun.y<0
+    const moon=T.MathUtils.smoothstep(-weather.sun.y,0,.33)*(.336-.193*weather.rainfall)
+    this.sunlight.position.copy(weather.sun).multiplyScalar(afterDark?-20:20).add(body)
+    this.sunlight.intensity=moon+T.MathUtils.smoothstep(weather.sun.y,0,.045)*weather.daylight*(2.48-weather.rainfall*1.95)
+    if(afterDark)this.sunlight.color.setRGB(.524,.715,1)
+    else this.sunlight.color.setRGB(1,1-weather.lowSun*.58,1-weather.lowSun*.85)
+    if(this.lamps)this.lamps.visible=weather.daylight<.89
+    const apron=1-T.MathUtils.smoothstep(body.distanceToSquared(this.sites[1].center),120*120,360*360)
+    const pad=1-T.MathUtils.smoothstep(body.distanceToSquared(this.sites[0].center),30*30,90*90)
+    this.ambient.intensity=.202+weather.daylight*1.076+(1-weather.daylight)*(.294*apron+.227*pad)
     islands.aoga.update(cam,this.quality)
     islands.hachi.update(cam,this.quality)
     this.sea.nearest(cam.position.z<-35000?islands.hachi:islands.aoga,r,cam,this.quality)

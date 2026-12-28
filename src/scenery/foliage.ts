@@ -77,6 +77,7 @@ const fragment=common+shade+clouds+`
     albedo*=mix(vec3(.95,1.,1.),vec3(.67,.789,.724),vMix.w);
     vec3 col=albedo*(vec3(.537,.645,.781)*mix(ambient,.9,vMix.w)+sunRGB()*sun)*mix(.063,1.,max(uDay,uLow*.71));
     col=mix(col,vec3(.18,.252,.144)*mix(.082,1.,uDay),.56*(1.-vMix.y));
+    if(d<450.)col+=albedo*(airfieldLight(vPosition)+aircraftLight(vPosition))*(.29+.78*uNight);
     col=haze(col,dir,d,vPosition.y);
     gl_FragColor=vec4(applyClouds(col,dir,d),1.);
   }`

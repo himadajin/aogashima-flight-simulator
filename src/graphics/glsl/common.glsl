@@ -31,8 +31,8 @@ vec3 skyBase(vec3 dir){
  float away=dot(dir,uSun)*.5+.5;
  float high=sat(uEye.y*.00019);
  float day=uDay;
- vec3 zenith=mix(vec3(.012,.027,.076),vec3(.115,.393,.668)-vec3(.07,.13,.16)*high,day);
- vec3 edge=mix(vec3(.081,.13,.21),vec3(.77,.865,.915),day);
+ vec3 zenith=mix(vec3(.017,.035,.097),vec3(.115,.393,.668)-vec3(.07,.13,.16)*high,day);
+ vec3 edge=mix(vec3(.105,.156,.241),vec3(.77,.865,.915),day);
  edge=mix(edge,mix(vec3(.705,.51,.58),vec3(1.12,.735,.435),away*away),uLow);
  zenith=mix(zenith,vec3(.075,.22,.418),uLow*.9);
  float air=pow(1.-up,.95+high*.35)*exp(-up*2.65);

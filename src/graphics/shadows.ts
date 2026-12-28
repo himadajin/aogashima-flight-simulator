@@ -9,6 +9,9 @@ import glsl from './glsl/shade.glsl?raw'
 export class Shadows {
   private readonly depth=new T.DepthTexture(1,1,T.UnsignedIntType)
   readonly uniforms={
+    uLandingLamp:{value:new T.Vector4()},uBeacon:{value:new T.Vector4()},
+    uForward:{value:new T.Vector3()},uNight:{value:0},
+    uWheels:{value:[new T.Vector3(),new T.Vector3(),new T.Vector3()]},
     uTownShadow:{value:this.depth},uFromSun:{value:new T.Matrix4()},
     uSunRadius:{value:0},uShadowTap:{value:0},uShadowMix:{value:0}
   }
@@ -61,6 +64,9 @@ export class Shadows {
         shader.fragmentShader=glsl+'\nvarying vec3 shadowPoint;\n'+shader.fragmentShader.replace(
           '#include <opaque_fragment>',`
           outgoingLight*=mix(.38,1.,siteShadow(shadowPoint));
+          vec3 localLight=aircraftLight(shadowPoint)+airfieldLight(shadowPoint);
+          outgoingLight+=diffuseColor.rgb*localLight*(.36+.79*uNight);
+          outgoingLight*=wheelContact(shadowPoint);
           #include <opaque_fragment>
         `)
       }
@@ -76,6 +82,7 @@ export class Shadows {
       u.uSunRadius.value=253/this.size/1200
       u.uShadowTap.value=1/this.size
     }
+    u.uNight.value=1-T.MathUtils.smoothstep(w.daylight,.08,.88)
     const g=Math.max(0,terrain.height(p.x,p.z))
     const above=p.y-g
     u.uShadowMix.value=0

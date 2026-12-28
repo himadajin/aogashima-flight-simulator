@@ -157,6 +157,7 @@ export class Aircraft {
   private main=new Rotor()
   private tail=new Rotor(true)
   private wheels:T.Group[]=[]
+  private readonly anchor=new T.Vector3()
   private lamps:T.Sprite[]=[]
   private glow=glowMap()
   lights=true
@@ -218,6 +219,19 @@ export class Aircraft {
       w.rotation.x=(1-f.gear)*1.46
       w.visible=!inside&&f.gear>.076
     })
+    const u=this.atmo.uniforms
+    const point=this.anchor
+    for(let i=0;i<3;i++){
+      const foot=u.uWheels.value[i].copy(f.frame.feet[i])
+      foot.y+=f.compression[i]+(1-f.gear)*1.53
+      foot.applyQuaternion(this.root.quaternion).add(this.root.position)
+    }
+    point.set(0,-.85,-4.22).applyQuaternion(this.root.quaternion).add(this.root.position)
+    u.uLandingLamp.value.set(point.x,point.y,point.z,this.lights&&f.gear>.8?.682:0)
+    u.uForward.value.set(0,-.241,-1).normalize().applyQuaternion(this.root.quaternion)
+    point.set(0,-1.22,.14).applyQuaternion(this.root.quaternion).add(this.root.position)
+    const flash=this.lights?Math.max(0,1-Math.abs(f.simTime%1.16-.066)*13.4):0
+    u.uBeacon.value.set(point.x,point.y,point.z,flash)
     this.lamps.forEach((lamp,i)=>{
       lamp.visible=this.lights&&!inside&&(i<2||i<=3&&f.simTime%1.16<.12||
         i===4&&f.simTime%.96<.075||i>=5&&f.gear>.8)

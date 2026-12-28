@@ -116,6 +116,7 @@ function shader(world:World){
         vec3 ambient=vec3(.61,.682,.775)*(.747+.253*n.y);
         vec3 col=daylight*(albedo*(ambient+sunlight*sunRGB()*.72)+spec*sunRGB());
         col+=litWindow*(1.-smoothstep(.12,.78,uDay))*emit;
+        col+=albedo*(aircraftLight(vWorld)+airfieldLight(vWorld))*(.33+.91*uNight);
         col=haze(col,dir,d,vWorld.y);
         gl_FragColor=vec4(applyClouds(col,dir,d),1.);
       }`

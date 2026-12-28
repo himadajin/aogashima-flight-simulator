@@ -147,11 +147,18 @@ void main(){
  vec3 skyTint=mix(vec3(.22,.318,.50),vec3(.52,.64,.754),uDay);
  vec3 sun=direct*sunRGB()*(1.-overcast()*.79)*1.06;
  vec3 lit=albedo*(skyTint*(.556+.444*n.y)*(.819+.181*shelter)+sun);
- lit*=mix(.26,1.,max(uDay,.72*uLow))*(1.-.18*uRain);
+ lit*=mix(.36,1.,max(uDay,.72*uLow))*(1.-.18*uRain);
  // Directional ambient occlusion at building/forest edges.
  lit*=1.-occlusion.y*mix(.34,.03,smoothstep(450.,1400.,d));
  float rotorShadow=length((p-uRotor.xz)+uSun.xz*(uRotor.y-vWorld.y)/max(.26,uSun.y));
  lit*=1.-.31*(1.-smoothstep(1.,5.,rotorShadow))*uDay*(1.-smoothstep(8.,150.,uRotor.y-vWorld.y));
+ vec3 spill=aircraftLight(vWorld)+airfieldLight(vWorld);
+ if(uNight>.005&&nearStreet>.04){
+   float lamps=smoothstep(.41,.774,n2(p*.0592)+n2(p*.1321)*.30);
+   float district=uStep<4.?1.-smoothstep(-540.,-340.,p.y):1.;
+   spill+=vec3(1.,.643,.314)*nearStreet*lamps*district*uNight*.227;
+ }
+ lit=(lit+albedo*spill*(.33+.91*uNight))*wheelContact(vWorld);
  vec3 color=haze(lit,dir,d,vWorld.y);
  gl_FragColor=vec4(applyClouds(color,dir,d),1.);
 }
