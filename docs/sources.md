@@ -42,3 +42,7 @@ uv pip install -r scripts/geo/requirements.txt
 ## 機体・音
 
 AW139の機体、島のマーク、塗装、計器は本作で作成。機番は参考機の表記。窓や座席の配置には演出上の調整がある。海岸とタービンの環境音は OpenAI Sound で本作用に生成し、端をクロスフェードして MP3 に変換。実機の収録音ではない。回転数に追従する振動、風、雨、接地衝撃は Web Audio で合成。
+
+## 表示・UI
+
+等高線は `scripts/geo/charts.py` で前述の標高データから作成し、航路図の島内でのみ縮尺を変えた。Three.js、Lucide、Montserrat、Barlow Condensed、Cormorant Garamond の配布条件は [licenses.txt](../public/licenses.txt) に収録。

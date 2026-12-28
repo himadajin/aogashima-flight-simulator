@@ -1,0 +1,113 @@
+.title-fade{position:absolute;inset:0;background:
+ linear-gradient(0deg,#041728f5 0%,#061c2fc2 14%,#071c3023 37%,transparent 57%),
+ linear-gradient(98deg,#03223d73 0%,#0736513d 26%,transparent 53%),
+ linear-gradient(180deg,#09284265 0%,#0c365614 17%,transparent 50%)}
+.topline{position:absolute;top:var(--top);left:var(--left);right:calc(var(--right) - 10px);display:flex;align-items:center;justify-content:space-between;text-shadow:0 1px 5px #0013204d}
+.route-title{display:flex;align-items:center;gap:20px;font-size:clamp(12px,1vw,17px);font-weight:600;letter-spacing:.18em}
+.route-title span{display:flex;align-items:center;gap:12px;margin-top:1px}
+.route-title .crest{width:clamp(50px,4.8vw,87px)}
+.route-title i{display:inline-block;min-width:31px;width:2.4vw;height:1px;background:currentColor;position:relative}
+.route-title i:after{position:absolute;content:"";right:0;bottom:0;width:7px;height:1px;background:currentColor;transform:rotate(34deg);transform-origin:right}
+.topline nav{display:flex;align-items:center;gap:3px}
+.topline .glyph .icon{width:23px;height:23px;stroke-width:1.8}
+.wordmark{
+  position:absolute;left:var(--left);top:38%;transform:translateY(-50%);
+  text-shadow:0 2px 35px #02192a32,0 1px 3px #02192a22;
+  font-size:min(5.3vw,10vh);width:max-content;color:white;
+}
+.wordmark h1{font-size:1em;line-height:1.09;letter-spacing:.042em;font-weight:790;margin-left:-.028em}
+.subtitle{display:flex;align-items:center;justify-content:space-between;font-weight:550;font-size:.278em;letter-spacing:.417em;line-height:1.4;margin-top:.17em}
+.subtitle:before,.subtitle:after{content:"";display:block;height:1px;background:currentColor;width:12.5%;opacity:.85}
+.subtitle:before{margin-right:.33em}
+.wordmark p{font:italic 500 .57em/1 "Cormorant Garamond",serif;letter-spacing:.01em;text-align:center;margin-top:.64em}
+.departure{position:absolute;left:var(--left);right:var(--right);bottom:var(--floor)}
+.ticket{
+  display:grid;grid-template-columns:1.46fr 1fr 1fr 1fr minmax(21%,auto);
+  align-items:stretch;padding:clamp(16px,2.8vh,34px) 0;
+  border-top:1px solid #d8efff70;border-bottom:1px solid var(--hair);position:relative
+}
+.ticket:before{content:"";position:absolute;left:0;top:-1px;width:32px;height:2px;background:var(--gold)}
+.field{
+  gap:clamp(8px,1.15vw,28px);padding:4px 2vw;min-height:clamp(58px,8.1vh,104px);position:relative;
+  text-align:left;justify-content:flex-start;white-space:nowrap;
+}
+.field:nth-of-type(1){padding-left:0}
+.field:not(:first-child):before{content:"";position:absolute;top:16%;bottom:16%;left:0;border-left:1px solid var(--hair)}
+.field:hover .insignia{color:var(--gold)}
+.field>.icon{height:16px;width:16px;opacity:.8;transition:transform .18s;align-self:center;transform:translateY(.49rem);stroke-width:2}
+.field:hover>.icon{transform:translateY(.66rem)}
+.insignia{color:var(--light);transition:color .18s}
+.insignia .icon{height:clamp(28px,2.5vw,46px);width:clamp(28px,2.5vw,46px);stroke-width:1.48}
+.insignia .needle{display:block}
+.insignia .needle svg{fill:#ffffff45;stroke-width:1.4}
+.label small{display:block;font-size:clamp(11px,.81vw,16px);font-weight:500;letter-spacing:.16em;color:#d2e1e9;margin-bottom:6px}
+.label strong{display:block;font-size:clamp(17px,1.55vw,27px);letter-spacing:.035em;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums}
+.label strong span{font-size:.75em;letter-spacing:.04em;font-weight:500}
+.under{display:flex;justify-content:space-between;align-items:center;padding-top:clamp(2px,.7vh,22px)}
+.under button{min-height:44px;color:#d4e2ea;letter-spacing:.08em;font-size:clamp(11px,.84vw,16px);font-weight:500}
+.under .icon{width:17px;height:17px;stroke-width:1.61}
+.machine{gap:10px}
+.machine i{height:12px;width:1px;background:var(--hair);margin:0 4px}
+.machine .icon:first-child{width:21px;height:21px}
+.machine .icon:last-child{width:14px}
+.machine span{font-size:1.1em;letter-spacing:.12em}
+@media(max-width:1000px) {
+ .field{padding-inline:1.6vw;gap:1vw}
+ .insignia .icon{width:25px;height:25px}
+ .ticket{grid-template-columns:1.39fr 1fr 1fr 1fr minmax(21%,auto)}
+ .label small{font-size:10px}
+ .label strong{font-size:16px}
+ .field>.icon{height:14px;width:14px}
+ .ticket .go{font-size:14px;padding:0 16px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ :root{--top:max(1.8vh,env(safe-area-inset-top));--floor:max(0px,env(safe-area-inset-bottom) - 9px);--left:max(4vw,env(safe-area-inset-left));--right:max(4vw,env(safe-area-inset-right))}
+ .wordmark{top:38%}
+ .ticket{padding:9px 0}
+ .field{min-height:50px}
+ .field>.icon{display:none}
+ .label small{margin-bottom:2px}
+ .label strong{font-size:clamp(13px,1.88vw,16px)}
+ .go{min-height:48px;gap:6px}
+ .ticket .go{font-size:clamp(12px,1.8vw,15px);padding:0 10px}
+ .under{padding-top:0}
+ .under button{min-height:40px;font-size:10px}
+ .route-title{font-size:11px}
+ .topline .glyph .icon{width:20px;height:20px}
+ .insignia .icon{width:21px;height:21px}
+ .wordmark p{margin-top:.36em}
+}
+@media (max-width:760px) and (orientation:landscape) {
+ .ticket .insignia,.field>.icon{display:none}
+ .ticket .field:not(:first-child){justify-content:center}
+ .ticket{grid-template-columns:1.5fr 1fr 1fr 1fr minmax(23%,auto)}
+ .ticket .go{font-size:12px;letter-spacing:.03em}
+}
+@media (orientation:portrait) {
+ :root{--top:max(2.6vh,env(safe-area-inset-top));--floor:max(1.3vh,env(safe-area-inset-bottom) - 6px)}
+ .topline{right:calc(var(--right) - 9px)}
+ .topline nav{gap:0}
+ .topline .glyph .icon{width:20px;height:20px}
+ .route-title{font-size:11px;gap:6px}
+ .route-title .crest{display:none}
+ .route-title span{gap:6px}
+ .route-title i{min-width:18px}
+ .wordmark{font-size:min(10.8vw,7.35vh);left:50%;top:20%;transform:translate(-50%,-50%)}
+ .wordmark p{margin-top:.39em}
+ .title-fade{background:linear-gradient(180deg,#062848a8,#0922384d 22%,transparent 45%,transparent 51%,#061c2fab 70%,#061728fa)}
+ .ticket{grid-template-columns:1.55fr 1fr 1fr 1fr;row-gap:2.2vh;padding:2vh 0 0;border-bottom:0}
+ .ticket .go{grid-column:1/-1;min-height:clamp(48px,7.3vh,75px);font-size:16px}
+ .field{padding:0 1vw;justify-content:center;text-align:center;align-items:center;min-height:55px}
+ .field .icon{width:24px;height:24px}
+ .field>.icon,.field small{display:none}
+ .field{flex-direction:column;gap:8px}
+ .field:first-child{padding-left:0}
+ .field strong{font-size:clamp(12px,3.3vw,19px)}
+ .under button{min-height:48px;font-size:10px}
+}
+@media(max-width:370px) and (orientation:portrait){
+ .route-title{font-size:10px;letter-spacing:.06em}
+ .route-title span{gap:4px}
+ .topline nav .glyph{width:44px}
+ .ticket .field strong{font-size:11px}
+}

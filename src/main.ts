@@ -1,31 +1,29 @@
-import {Vector3} from 'three'
-import {Terrain} from './world/terrain'
-import {Weather,type Sky} from './sim/weather'
 import {World} from './graphics/world'
+import {Terrain} from './world/terrain'
+import {Game} from './player/game'
+import {loading,loadingFailed} from './ui/title'
+import './ui/core.css'
+import './ui/title.css'
+import './ui/hud.css'
+import './ui/panels.css'
 
 async function start(){
-  const options=new URLSearchParams(location.search)
-  const world=new World(document.querySelector('canvas')!,await Terrain.load())
-  world.quality=Number(options.get('q')??.75)
-  world.resize()
-  window.addEventListener('resize',()=>world.resize())
+  const ui=document.querySelector<HTMLElement>('#ui')!
+  const canvas=document.querySelector<HTMLCanvasElement>('#world')!
+  ui.innerHTML=loading
+  if(!window.WebGL2RenderingContext)throw Error('WebGL 2 に対応したブラウザで開いてください。')
+  const world=new World(canvas,await Terrain.load())
   await world.load()
-  const weather=new Weather({hour:Number(options.get('hour')||15.7),sky:(options.get('weather')||'fair') as Sky})
-  const readPoint=(key:string,fallback:string)=>new Vector3().fromArray((options.get(key)||fallback).split(',').map(Number))
-  const cam=world.camera
-  cam.position.copy(readPoint('from','1750,1160,2670'))
-  cam.lookAt(readPoint('at','360,200,20'))
-  const body=new Vector3(-55,270,-1230)
-  let last=0
-  Object.assign(window,{world,weather})
-  function tick(t:number){
-    const dt=Math.min(.1,(t-last)/1000)
-    last=t
-    weather.update(dt,cam.position.x,cam.position.y,cam.position.z)
-    world.draw(weather,body,1)
-    document.body.dataset.ready='true'
-    requestAnimationFrame(tick)
-  }
-  requestAnimationFrame(tick)
+  const game=new Game(world,ui)
+  canvas.addEventListener('webglcontextlost',e=>{
+    e.preventDefault()
+    game.stop()
+    loadingFailed('3D描画が中断されました。画質を下げて再試行してください。')
+  })
+  if(import.meta.env.DEV)(await import('./inspect')).inspection(game)
+  game.run()
 }
-start().catch(err=>{document.querySelector('#ui')!.textContent=err.message;console.error(err)})
+start().catch(error=>{
+  console.error(error)
+  loadingFailed('接続とブラウザの3D描画設定を確認してください。')
+})
