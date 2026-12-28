@@ -77,7 +77,7 @@ def export(reg):
     transform=Affine(step,0,reg.x,0,step,reg.z)
     footprints=[Polygon(np.array(points).reshape(-1,2)/10).buffer(1.45) for _,_,*points in buildings]
     structures=rasterize(footprints,(rows,cols),transform=transform,dtype='uint8',all_touched=True)
-    ground=fit(height)
+    ground=fit(height[:-1,:-1])
     dz,dx=np.gradient(ground,step)
     slope=np.hypot(dx,dz)
     r,g,b=[a.astype(np.float32) for a in np.moveaxis(ortho,2,0)]
@@ -90,6 +90,13 @@ def export(reg):
         estimated=np.where(green|(base>4),np.clip(computed,0,20),0)
         estimated=np.where(green&((computed<.8)|(slope>1.2)),.63,estimated)
         estimated=np.where((slope>1.1)&(~green),0,estimated)
+        # Rocks in the surf and the foot of a cliff can have tall first
+        # returns relative to an averaged DEM. Require local foliage colour
+        # as well. Roads and footprints still override the vegetation class.
+        exposed=(ground<42)|(slope>.82)
+        nearby=ndi.uniform_filter(green.astype(np.float32),size=5)
+        estimated=np.where(exposed&~green&(nearby<.25),0,estimated)
+        estimated=np.where((ground<17)&(nearby<.46),0,estimated)
     else:
         canopy=ndi.gaussian_filter(green.astype(np.float32),1.13)
         darkness=ndi.gaussian_filter(np.clip((157-g)/91,0,1),.75)

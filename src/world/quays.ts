@@ -42,12 +42,20 @@ export function quayBase(x:number,z:number,raw:number){
       return Math.min(raw,height)
     }
   }
+  // The outcrop at the end of the breakwater is visible on 09XD1832.
+  // Preserve its flanks as well as the summit above the concrete blocks.
+  const spur=Math.hypot((x+99.4)/5.8,(z-1102.3)/6.6)
+  if(spur<=1)return raw
   for(const [x0,z0,x1,z1,rows] of SPLASH_WALL){
     const dx=x1-x0,dz=z1-z0,span=Math.hypot(dx,dz)
     const side=((z-z0)*dx-(x-x0)*dz)/span
     const along=((x-x0)*dx+(z-z0)*dz)/span
     if(along<-2||along>span+3||side<.2||side>rows*4.35+9||raw>10)continue
-    return Math.min(raw,4.21-side*.37)
+    // End the treatment where the eastern row meets the steep shore.
+    if(x0===-68&&x<-66)continue
+    const carved=Math.min(raw,4.21-side*.37)
+    const preserve=Math.max(0,1-(spur-1)*2.26,(raw-7.8)/2.2)
+    return carved+(raw-carved)*preserve
   }
   return raw
 }

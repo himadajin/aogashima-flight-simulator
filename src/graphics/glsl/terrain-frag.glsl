@@ -67,7 +67,7 @@ void main(){
  float growth=smoothstep(.026,.32,biome.r)*(1.-smoothstep(.02,.16,biome.g));
  vec3 grass=mix(vec3(.174,.222,.126),vec3(.454,.48,.252),macro);
  albedo=mix(albedo,grass*(.49+albedo.g),forest*.57);
- albedo=mix(albedo,vec3(.225,.323,.169)*(.72+albedo.g+.63*(macro-.5)),growth*.86);
+ albedo=mix(albedo,vec3(.208,.286,.164)*(.70+albedo.g+.59*(macro-.5)),growth*.86);
 
  // Volcanic outcrops. Fixed-space planar projections prevent smears and swimming
  // across steep walls. Split vertical strata and fine rock over different spans.
@@ -87,6 +87,10 @@ void main(){
     a.y+=bank*.201;
     b.y+=bank*.201;
     float axis=smoothstep(.18,.9,abs(n.z));
+    // Include the upward plane on scree and boulder beaches. Only using
+    // vertical projections here would stretch a stripe across the terrace.
+    float level=smoothstep(.46,.908,n.y);
+    vec2 gravelUV=p*.044+vec2(bank*.31,macro*.125);
     vec3 sampleA=texture2D(uRock,a).rgb, sampleB=texture2D(uRock,b).rgb;
     vec3 rocks=mix(sampleA,sampleB,axis);
     float strata=mix(texture2D(uStrata,a*.63).g,texture2D(uStrata,b*.63).g,axis);
@@ -103,6 +107,15 @@ void main(){
       basalt*=1.+(mix(detailA,detailB,axis)-.41)*close*1.37;
       float minerals=texture2D(uStrata,mix(a,b,axis)*vec2(4.3,8.)).g;
       basalt*=1.+(minerals-.326)*close*.79;
+    }
+    if(level>.005){
+      vec3 top=texture2D(uRock,gravelUV).rgb;
+      float detail=texture2D(uStrata,p*.233).g;
+      vec2 normalTop=texture2D(uRockN,gravelUV).rg-.5;
+      float grain=clamp(.16+1.13*luma(top)+.44*(detail-.416),.12,.74);
+      vec3 gravel=mix(vec3(.515,.551,.58),vec3(.71,.645,.582),warm)*grain;
+      basalt=mix(basalt,gravel,level);
+      n=normalize(n+level*cliff*vec3(normalTop.x,.0,normalTop.y)*1.14);
     }
     float wet=1.-smoothstep(.41,4.+macro*1.45,vWorld.y);
     basalt*=mix(1.,.36,wet);

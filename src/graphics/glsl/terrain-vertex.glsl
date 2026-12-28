@@ -22,9 +22,25 @@ float sampleZ(vec2 p){
  vec2 uv=(p-uRect.xy)/uRect.zw;
  return (dot(texture2D(uHeight,uv).rg,vec2(256.,1.))*255.-32768.)/32.;
 }
+// Subdivided vertices must lie on the exact same diagonal as HeightField.
+// Hardware bilinear filtering rounds off the ridges even with a zero residual.
+float vertexHeight(ivec2 cell) {
+ vec2 bytes=texelFetch(uHeight,clamp(cell,ivec2(0),textureSize(uHeight,0)-1),0).rg;
+ return (dot(round(bytes*255.),vec2(256.,1.))-32768.)/32.;
+}
+float triangleHeight(vec2 point) {
+ vec2 uv=(point-uRect.xy)/uStep-.5;
+ ivec2 cell=ivec2(floor(uv));
+ vec2 ab=fract(uv);
+ float span=ab.x+ab.y;
+ float east=vertexHeight(cell+ivec2(1,0));
+ float south=vertexHeight(cell+ivec2(0,1));
+ if(span<=1.)return (1.-span)*vertexHeight(cell)+ab.x*east+ab.y*south;
+ return (span-1.)*vertexHeight(cell+1)+(1.-ab.y)*east+(1.-ab.x)*south;
+}
 void main(){
  vec2 point=patchLoc.xy+position.xz*patchLoc.z;
- float h=sampleZ(point);
+ float h=patchLoc.z<64.?triangleHeight(point):vertexHeight(ivec2(round((point-uRect.xy)/uStep-.5)));
  float skirt=position.y*patchLoc.w;
  float e=uStep*max(1.,patchLoc.z/(32.*uStep)*.34);
  vec2 d=vec2(e,0.);

@@ -14,6 +14,7 @@ const vertex=common+`
   varying vec2 vUV;
   varying vec3 vPosition,vNorm;
   varying vec4 vMix;
+  varying vec3 vTint;
   uniform float uRadius;
   void main(){
     vec3 eye=uEye-root.xyz;
@@ -26,7 +27,7 @@ const vertex=common+`
     float clearance=mix(.84+root.w*.479,.093,blade);
     scale*=smoothstep(clearance,clearance*1.544,dist);
     float h=root.w*(.38+.62*scale);
-    float width=(id<3.5?.75+s*.37:1.16+s*.48)*h;
+    float width=(id<3.5?.81+s*.43:1.16+s*.56)*h;
     if(id==2.)width*=.71;
     if(id==7.)h*=1.43;
     vec3 front=normalize(eye);
@@ -49,6 +50,12 @@ const vertex=common+`
     vUV=(vec2(mod(id,4.),floor(id/4.))+.009+.982*tile)*vec2(.25,.5);
     vNorm=right*(uv.x-.5)+up*(uv.y-.18)+front*.23;
     vMix=vec4(s,scale,uv.y,blade);
+    // Hue varies in stands of trees and in individuals. The pattern stays
+    // fixed to the roots when the canopy sways or the observer turns.
+    float stand=n2(.026*root.xz+13.)*.75+n2(.092*root.xz)*.25;
+    float variant=clamp(stand*1.32+.35*s-.34,0.,1.);
+    vTint=mix(vec3(.573,.703,.799),vec3(1.054,1.009,.798),variant);
+    vTint*=.878+.165*fract(s*7.37);
     gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*p,1.);
     #include <logdepthbuf_vertex>
   }`
@@ -57,6 +64,7 @@ const fragment=common+shade+clouds+`
   varying vec2 vUV;
   varying vec3 vPosition,vNorm;
   varying vec4 vMix;
+  varying vec3 vTint;
   uniform sampler2D uCanopy;
   void main(){
     #include <logdepthbuf_fragment>
@@ -74,7 +82,7 @@ const fragment=common+shade+clouds+`
     sun*=1.-.63*shadow;
     vec3 albedo=leaf.rgb*mix(vec3(.844,.942,.84),vec3(1.01,1.072,.85),vMix.x);
     albedo=mix(albedo,vec3(.159,.26,.141),.33*(1.-vMix.y));
-    albedo*=mix(vec3(.95,1.,1.),vec3(.67,.789,.724),vMix.w);
+    albedo*=mix(vTint,vec3(.67,.789,.724),vMix.w);
     vec3 col=albedo*(vec3(.537,.645,.781)*mix(ambient,.9,vMix.w)+sunRGB()*sun)*mix(.063,1.,max(uDay,uLow*.71));
     col=mix(col,vec3(.18,.252,.144)*mix(.082,1.,uDay),.56*(1.-vMix.y));
     if(d<450.)col+=albedo*(airfieldLight(vPosition)+aircraftLight(vPosition))*(.29+.78*uNight);
@@ -123,7 +131,8 @@ class Grove {
     const points:number[]=[]
     let low=Infinity,high=-Infinity
     for(let n=0;n<size;n++)for(let m=0;m<size;m++){
-      const x=x0+(m+rng())*space,z=z0+(n+rng())*space
+      const jitter=this.near?1.09:1.57
+      const x=x0+(m+.5+(rng()-.5)*jitter)*space,z=z0+(n+.5+(rng()-.5)*jitter)*space
       if(field.spec.id==='aoga'){
         if(x>159&&x<205&&z>-1114&&z< -1055)continue // pitch
         if(x>168&&x<210&&z>-1158&&z< -1135)continue // pool terrace
@@ -145,6 +154,12 @@ class Grove {
       }
       const y=field.baseAt(x,z)
       if(y<1.32)continue
+      if(!this.near&&field.spec.id==='aoga'){
+        // Keep out of near-vertical walls. The ground classification is
+        // sampled every two metres and cannot see sub-cell cliffs.
+        if(Math.abs(field.baseAt(x+.92,z)-field.baseAt(x-.92,z))>2.52||
+           Math.abs(field.baseAt(x,z+.92)-field.baseAt(x,z-.92))>2.52)continue
+      }
       if(this.near&&field.spec.id==='aoga'&&(
         Math.abs(field.baseAt(x+.44,z)-y)>.31||Math.abs(field.baseAt(x,z+.44)-y)>.31))continue
       low=Math.min(low,y)

@@ -32,6 +32,27 @@ def load():
     np.save(out,h)
     return h
 
+def vertex_heights(native,i,j):
+    # Each source pixel centre sits on the shared NE–SW diagonal.
+    # Start from the four neighbours, then project the centre residual back
+    # to its two endpoints. Never exceed their local measured envelope.
+    # A three-sample overlap gives identical results on adjoining tiles.
+    row=np.arange(j*N-3,j*N+N+4).clip(1,native.shape[0]-1)[:,None]
+    col=np.arange(i*N-3,i*N+N+4).clip(1,native.shape[1]-1)
+    u,v,w,x=native[row-1,col-1],native[row-1,col],native[row,col-1],native[row,col]
+    low=np.minimum(np.minimum(u,v),np.minimum(w,x))
+    high=np.maximum(np.maximum(u,v),np.maximum(w,x))
+    height=(u+v+w+x)*.25
+    valid=low>NODATA*.01
+    for _ in range(2):
+        error=x[:-1,:-1]-.5*(height[1:,:-1]+height[:-1,1:])
+        error[~(valid[:-1,1:]&valid[1:,:-1])]=0
+        height[1:-1,1:-1]+=.44*(error[:-1,1:]+error[1:,:-1])
+        np.clip(height,low,high,out=height)
+    height[~valid]=NODATA
+    return height[3:-3,3:-3]
+
+
 def bake():
     root=OUT/'detail'
     native=load()
@@ -39,11 +60,14 @@ def bake():
     mask=np.frombuffer(gzip.decompress((OUT/'aoga-cover.bin').read_bytes()),dtype='uint8').reshape(2048,1536)
     keep=ndi.distance_transform_edt(mask<62)
     multiplier=np.clip((keep-1.25)*.58,0,1).astype(np.float32)
-    # Keep engineered quays, airport grading and road footprints in the base mesh.
+    # Preserve measured walls beside narrow lanes. Do not use sharp residuals
+    # under buildings, graded surfaces or the modelled port.
+    rock=np.clip((ndi.distance_transform_edt(mask!=62)-1.)*.75,0,1).astype(np.float32)
     col=np.arange(mask.shape[1],dtype=np.float32)*2+reg.x+1
     row=np.arange(mask.shape[0],dtype=np.float32)[:,None]*2+reg.z+1
-    multiplier[(col<-1)&(col>-341)&(row>922)&(row<1266)]=0
-    multiplier[((col+55)**2+(row+1231)**2)<45**2]=0
+    for strength in (multiplier,rock):
+        strength[(col<-1)&(col>-341)&(row>922)&(row<1266)]=0
+        strength[((col+55)**2+(row+1231)**2)<45**2]=0
     stream=json.loads((root/'aoga.json').read_text())
     volume=0
     altered=0
@@ -59,10 +83,9 @@ def bake():
         coarse=np.where(a+b<=1,
             (1-a-b)*base[r,c]+a*base[r,c+1]+b*base[r+1,c],
             (a+b-1)*base[r+1,c+1]+(1-a)*base[r+1,c]+(1-b)*base[r,c+1])
-        x=px.astype(int);z=pz.astype(int)
-        x=x.clip(1,native.shape[1]-1);z=z.clip(1,native.shape[0]-1)
-        fine=(native[z-1,x-1]+native[z-1,x]+native[z,x-1]+native[z,x])*.25
-        strength=multiplier[r,c]*np.clip((fine+4)*.28,0,1)
+        fine=vertex_heights(native,i,j)
+        steep=np.clip((np.abs(fine-coarse)-.22)*1.65,0,1)
+        strength=np.maximum(multiplier[r,c],rock[r,c]*steep)*np.clip((fine+4)*.28,0,1)
         delta=(fine-coarse)*strength
         delta[(fine<NODATA*.01)|(coarse<-5)|(np.abs(delta)<.047)]=0
         # The grid's quoted resolution is not a guarantee of sampling accuracy.

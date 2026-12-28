@@ -279,6 +279,8 @@ function seaWall(site:Site,deck:T.Material){
     if(complete){
       girder(g,deck,[a[0],1.13,a[2]],[b[0],1.13,b[2]],3.72,10.52)
       girder(g,light,[a[0],6.74,a[2]],[b[0],6.74,b[2]],1.26,.75)
+      const edge=(p:Point,m:number):[number,number]=>[p[0]+normal.x*m,p[2]+normal.z*m]
+      site.obstacles.add([edge(a,-1.86),edge(b,-1.86),edge(b,1.86),edge(a,1.86)],-3.9,7.11)
     }
     for(let j=0;j<rows;j++)for(let k=0;k<n;k++){
       tmp.position.lerpVectors(from,to,(k+rng()*.83)/n)
@@ -288,6 +290,16 @@ function seaWall(site:Site,deck:T.Material){
       tmp.scale.setScalar(1.021+.26*rng())
       tmp.updateMatrix()
       blocks.setMatrixAt(count,tmp.matrix)
+      const m=tmp.matrix.elements
+      const point=(x:number,y:number,z:number):Point=>[
+        m[0]*x+m[4]*y+m[8]*z+m[12],m[1]*x+m[5]*y+m[9]*z+m[13],m[2]*x+m[6]*y+m[10]*z+m[14]]
+      const origin=point(0,0,0)
+      // A capsule on each projecting arm also covers the part below the spray.
+      for(let arm=0;arm<4;arm++){
+        const t=arm*2.094395
+        const end=arm===3?point(0,2.56,0):point(Math.cos(t)*2.35,-.85,Math.sin(t)*2.35)
+        if(Math.max(origin[1],end[1])>-.82)site.obstacles.segment(origin,end,tmp.scale.x*.764)
+      }
       const tone=.48+rng()*.35
       blocks.setColorAt(count++,new T.Color(tone,tone*.97,tone*.93))
     }

@@ -25,3 +25,10 @@ test('pier decks meet the height query even at their seaward edge',()=>{
     assert.ok(world.height(x-8,z+11)<0)
   }
 })
+
+test('surveyed outcrops keep their flanks outside the wave breakers',()=>{
+  assert.ok(world.height(-99,1103)>10)
+  assert.ok(world.height(-99,1101)>8)
+  assert.ok(world.height(-101,1103)>7)
+  assert.ok(world.height(-73,1161)>9)
+})
