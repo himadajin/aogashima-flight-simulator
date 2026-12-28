@@ -4,6 +4,7 @@ import {QUAYS,SPLASH_WALL,RETAINING} from '../world/quays'
 import type {World} from '../graphics/world'
 import {random} from '../graphics/atmosphere'
 import {Site} from './site'
+import {mountainRoad} from './tunnel'
 
 const light=finish(0xb3b3a7,.92),dark=finish(0x747874,.91),steel=finish(0x627077,.43,.52)
 const rubber=finish(0x212728,.73),tangerine=finish(0xc56931,.57,.34),gold=finish(0xecbd51)
@@ -194,7 +195,7 @@ function access(site:Site,deck:T.MeshStandardMaterial){
   const path:Point[]=[[-219,3.03,1019],[-197,4.31,995],[-175,6.52,972],[-164,7.2,962],
     [-152,8.71,962],[-132,11.83,979],[-113,14.18,995],[-111,15.16,1003],
     [-123,16.2,1017],[-125,16.7,1026],[-119,17.98,1035],[-95,21.57,1059],
-    [-67,25.43,1083],[-50,27.17,1095],[-33,29.32,1099],[-16,30.68,1100],[1,32.07,1103]]
+    [-67,25.43,1083],[-50,27.17,1095],[-33,29.32,1099],[-16,30.68,1100]]
   const curve=new T.CatmullRomCurve3(path.map(p=>new T.Vector3(...p)))
   const stations=curve.getSpacedPoints(68)
   const cross=new T.Vector3()
@@ -342,6 +343,7 @@ export function port(world:World){
   for(const q of QUAYS)pier(site,q,deck)
   seaWall(site,deck)
   access(site,deck)
+  mountainRoad(site,deck)
   boatYard(site,deck)
   hoist(site)
   site.finish()

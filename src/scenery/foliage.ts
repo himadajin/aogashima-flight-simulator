@@ -82,7 +82,8 @@ const fragment=common+shade+clouds+`
     sun*=1.-.63*shadow;
     vec3 albedo=leaf.rgb*mix(vec3(.844,.942,.84),vec3(1.01,1.072,.85),vMix.x);
     albedo=mix(albedo,vec3(.159,.26,.141),.33*(1.-vMix.y));
-    albedo*=mix(vTint,vec3(.67,.789,.724),vMix.w);
+    albedo*=mix(vTint,vec3(.527,.606,.581),vMix.w);
+    albedo*=1.-vMix.w*(1.-smoothstep(.25,.78,vMix.z))*.471;
     vec3 col=albedo*(vec3(.537,.645,.781)*mix(ambient,.9,vMix.w)+sunRGB()*sun)*mix(.063,1.,max(uDay,uLow*.71));
     col=mix(col,vec3(.18,.252,.144)*mix(.082,1.,uDay),.56*(1.-vMix.y));
     if(d<450.)col+=albedo*(airfieldLight(vPosition)+aircraftLight(vPosition))*(.29+.78*uNight);
@@ -134,6 +135,8 @@ class Grove {
       const jitter=this.near?1.09:1.57
       const x=x0+(m+.5+(rng()-.5)*jitter)*space,z=z0+(n+.5+(rng()-.5)*jitter)*space
       if(field.spec.id==='aoga'){
+        if(x>328&&x<346&&z>707&&z<738)continue // valley portal and verge
+        if(x>181&&x<205&&z>1084&&z<1104)continue // seaward portal
         if(x>159&&x<205&&z>-1114&&z< -1055)continue // pitch
         if(x>168&&x<210&&z>-1158&&z< -1135)continue // pool terrace
         if(x> -185&&x< -133&&z>-1159&&z< -1140)continue // service yard
@@ -143,9 +146,9 @@ class Grove {
       const seed=rng()
       let shape:number,h:number
       if(this.near){
-        if(code>8&&seed<.75)continue
+        if(code>8&&seed<.75||code<5&&seed<.324)continue
         const garden=code===1
-        h=garden?.07+rng()*.147:.41+rng()*.68
+        h=garden?.07+rng()*.147:.197+rng()*.63
         shape=(garden||seed>.76?7:6)+seed
       }else{
         if(code<4)continue
