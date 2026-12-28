@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { dataURL, type HeightField } from '../world/terrain'
+import {Detail} from './detail'
 import type { Atmosphere } from './atmosphere'
 import type { Surfaces } from './surfaces'
 import type { Sky } from './sky'
@@ -98,16 +99,20 @@ export class Land {
   private readonly clip=new T.Matrix4()
   private readonly visibleBox=new T.Box3()
   private color?:T.Texture
-  private hd=false
+  private overview?:T.Texture
+  private loading=false
+  private retry=0
+  private readonly detail:Detail
   constructor(readonly field:HeightField,atmo:Atmosphere,sky:Sky,surfaces:Surfaces){
     const {g,patches}=gridPatch()
     this.patches=patches
     const {spec:s}=field
     this.map=heightTexture(field)
+    this.detail=new Detail(s)
     this.rect=new T.Vector4(s.x,s.z,s.cols*s.step,s.rows*s.step)
     this.nodes=makeTree(field)
     const mat=new T.ShaderMaterial({
-      uniforms:{...atmo.uniforms,...sky.uniforms,...surfaces.maps,uBiomes:{value:null},
+      uniforms:{...atmo.uniforms,...sky.uniforms,...surfaces.maps,...this.detail.uniforms,uBiomes:{value:null},
         uRect:{value:this.rect},uHeight:{value:this.map},uStep:{value:s.step},
         uColor:{value:null}},
       vertexShader:common+vert,fragmentShader:common+cloudLayer+frag,
@@ -118,19 +123,38 @@ export class Land {
     this.mesh.renderOrder=1
   }
   async texture(high:boolean){
-    if(this.hd || (!high&&this.color))return
-    const tex=await new T.TextureLoader().loadAsync(dataURL(this.field.spec.id+(high?'':'-low')+'.webp').href)
-    tex.flipY=false
-    tex.anisotropy=4
-    if(this.hd){tex.dispose();return}
-    this.color?.dispose()
-    this.hd=high
-    this.mesh.material.uniforms.uColor.value=this.color=tex
+    if(this.loading||this.retry>performance.now()||this.color&&(!high||this.color!==this.overview))return
+    this.loading=true
+    try{
+      const tex:T.Texture<HTMLImageElement|HTMLCanvasElement>=await new T.TextureLoader().loadAsync(dataURL(this.field.spec.id+(high?'':'-low')+'.webp').href)
+      tex.flipY=false
+      tex.anisotropy=4
+      if(!high)this.overview=tex
+      if(high&&matchMedia('(any-pointer: coarse)').matches){
+        const canvas=document.createElement('canvas')
+        canvas.width=Math.round(tex.image.width*.5)
+        canvas.height=Math.round(tex.image.height*.5)
+        canvas.getContext('2d')!.drawImage(tex.image,0,0,canvas.width,canvas.height)
+        tex.image=canvas
+      }
+      this.mesh.material.uniforms.uColor.value=this.color=tex
+    }catch(error){
+      if(!this.overview)throw error
+      this.retry=performance.now()+20000
+    }finally{this.loading=false}
   }
   update(camera:T.PerspectiveCamera,quality:number) {
     this.clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.clip)
     const eye=camera.position
+    const s=this.field.spec
+    const range=Math.max(s.z-eye.z,eye.z-(s.z+s.step*s.rows),s.x-eye.x,eye.x-(s.x+s.step*s.cols))
+    if(range<17000&&this.color===this.overview&&!this.loading)void this.texture(true)
+    if(range>21500&&this.color!==this.overview){
+      this.color?.dispose()
+      this.mesh.material.uniforms.uColor.value=this.color=this.overview
+    }
+    this.detail.update(eye,quality)
     let count=0
     const visit=(q:Quad)=>{
       const d=q.bounds.distanceToPoint(eye)

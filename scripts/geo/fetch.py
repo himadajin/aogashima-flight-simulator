@@ -116,7 +116,7 @@ def fetch(island,layer,limit,workers):
 if __name__ == '__main__':
     p=argparse.ArgumentParser()
     p.add_argument('island',choices=CITIES)
-    p.add_argument('layers',choices=['grd50','grd25','ortho','city'],nargs='+')
+    p.add_argument('layers',choices=['grd50','grd25','ortho','lp','city'],nargs='+')
     p.add_argument('--limit',type=int,default=None,help='limit number of raster sheets per layer')
     p.add_argument('--workers',type=int,default=3)
     args=p.parse_args()

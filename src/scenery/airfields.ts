@@ -14,8 +14,6 @@ const light=ink(0xffefd3),teal=finish(0x408480,.38)
 const windowMat=finish(0x254458,.15,.51)
 
 export const PORTICO={x:2110,z:-73075,y:88.9,bearing:-20.48}
-// Custom models replace these overlapping PLATEAU massing volumes at the terminal.
-export const AIRPORT_MODELS=new Set([4405,4443,4451,4489,5751,5768,5871])
 
 function wallSign(g:T.Group,at:[number,number,number],width:number,height:number,name:string,
   bg:string,front:string,reverse=false){

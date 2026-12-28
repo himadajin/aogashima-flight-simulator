@@ -1,10 +1,15 @@
 import * as T from 'three'
+import {radioMast} from '../scenery/mast'
 import {airfields} from '../scenery/airfields'
 import type {Site} from '../scenery/site'
 import {ObstaclesGrid} from '../world/obstacles'
 import {Environment} from './environment'
 import {Terrain} from '../world/terrain'
 import type {Weather} from '../sim/weather'
+import {Cover} from '../world/cover'
+import {Vegetation} from '../scenery/foliage'
+import {Town} from '../scenery/towns'
+import {readCity} from '../world/city'
 import {Surfaces} from './surfaces'
 import {Land} from './land'
 import {Sea} from './sea'
@@ -25,6 +30,8 @@ export class World {
   readonly ambient=new T.HemisphereLight(0xcdeaff,0x556e77)
   readonly obstacles=new ObstaclesGrid()
   sites:Site[]=[]
+  towns:Town[]=[]
+  vegetation?:Vegetation
   quality=1
   constructor(canvas:HTMLCanvasElement,readonly terrain:Terrain) {
     const r=this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,
@@ -48,10 +55,16 @@ export class World {
   }
   async load(){
     await Promise.all([this.surfaces.load(),this.sea.load(),this.islands.aoga.texture(false),this.islands.hachi.texture(false)])
-    this.sites=airfields(this)
+    const buildings=await Promise.all([this.terrain.aoga,this.terrain.hachi].map(field=>readCity(field,this.obstacles)))
+    const covers=await Promise.all([this.terrain.aoga,this.terrain.hachi].map((field,i)=>Cover.load(field,buildings[i])))
+    for(const cover of covers)this.islands[cover.field.spec.id].mesh.material.uniforms.uBiomes.value=cover.texture
+    this.vegetation=new Vegetation(this,covers)
+    this.scene.add(this.vegetation.group)
+    this.towns=buildings.map(city=>new Town(this,city))
+    for(const town of this.towns)this.scene.add(town.group)
+    this.sites=[...airfields(this),radioMast(this)]
     for(const s of this.sites)this.scene.add(s.root)
     await this.islands.aoga.texture(true)
-    this.islands.hachi.texture(true).catch(e=>console.warn(e))
   }
   resize(){
     const w=window.innerWidth,h=window.innerHeight
@@ -76,6 +89,8 @@ export class World {
     islands.aoga.update(cam,this.quality)
     islands.hachi.update(cam,this.quality)
     this.sea.nearest(cam.position.z<-35000?islands.hachi:islands.aoga)
+    this.vegetation?.update(cam,this.quality)
+    for(const city of this.towns)city.update(cam,this.quality,weather.range)
     for(const site of this.sites)site.update(cam,weather,r.domElement.height)
     r.render(this.scene,cam)
   }

@@ -17,15 +17,20 @@
 
 ## 再生成
 
-通常の起動やビルドでは不要。作業領域に原本数GBと中間ファイルを保存する。対象図郭は取得時の索引から選び、取得済みファイルは再利用する。配布元で更新があった場合は件数と位置ずれを再確認する。
+通常の起動やビルドでは不要。作業領域に原本数十GBと中間ファイルを保存する。対象図郭は取得時の索引から選び、取得済みファイルは再利用する。配布元で更新があった場合は件数と位置ずれを再確認する。
 
 ```sh
 uv venv --python 3.12
 uv pip install -r scripts/geo/requirements.txt
-.venv/bin/python scripts/geo/fetch.py aoga grd50 ortho city
+.venv/bin/python scripts/geo/fetch.py aoga grd50 ortho city lp
 .venv/bin/python scripts/geo/fetch.py hachi grd50 ortho city
 .venv/bin/python scripts/geo/bake.py aoga
 .venv/bin/python scripts/geo/bake.py hachi
+.venv/bin/python scripts/geo/cover.py aoga
+.venv/bin/python scripts/geo/cover.py hachi
+.venv/bin/python scripts/geo/detail.py aoga
+.venv/bin/python scripts/geo/detail.py hachi
+.venv/bin/python scripts/geo/charts.py
 ```
 
 原本は `.cache/raw`、検証用中間ファイルは `.cache/reports`、配布物は `public/geo` に分ける。
@@ -58,3 +63,11 @@ AW139の機体、島のマーク、塗装、計器は本作で作成。機番は
 | [Asphalt 02](https://polyhaven.com/a/asphalt_02)、[Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) | 道路、滑走路、着陸帯、エプロン |
 
 空港の建物、灯火、車両、吹き流し、ヘリポートの柵と塗装は、配置・外形の一部を空中写真とPLATEAUから取得し、細部をゲーム用に新規造形。実空港の運用状態を示すものではない。
+
+
+## 樹冠・市街地・地表の詳細
+
+- 青ヶ島では同じ東京都デジタルツインのオリジナルデータ（LP）79図郭、944,643,606点を入力に使用。分類1の一番目の反射と地盤標高との差を取り、2 m区画の最大値と周辺の中央値から樹高を推定。道路・建物・空港・港のクレーン周辺は除外した。樹種や樹木一本ごとの位置は推定。八丈島・八丈小島ではオルソ画像の緑・明度・標高から推定した。
+- 樹木と草のテクスチャはOpenAIの画像生成を使って本作用に作成しWebPに変換。風、ダウンウォッシュ、時刻と雲の影響は実行時に付加する。
+- PLATEAUの2024年度の輪郭を青ヶ島450棟、八丈町9,032棟取得。空港の建物7件は独自モデルに置き換え、青ヶ島の無線塔は図郭09XD0872で確認した約5 mの建屋と上部の鉄塔に分けた。各棟の基礎や窓、屋根形状、点灯は推定。
+- 768 m四方の地表画像を視点に応じて読み込む。青ヶ島と八丈島空港付近は0.5 m/画素、ほかは0.8 m/画素。青ヶ島19枚、八丈町167枚。配信用に色を調整し、道路面を重ねた。いずれも東京都の資料を加工したものであり、取得時点からの建物・道路・港湾の変化は含まない。

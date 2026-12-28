@@ -134,6 +134,7 @@ export class Site {
       shader.uniforms.uWet=this.atmo.uniforms.uRain
       shader.fragmentShader='uniform sampler2D uPavement; uniform vec2 uSize;uniform float uWet;\n'+
         shader.fragmentShader.replace('#include <map_fragment>',`
+          if(min(vMapUv.x,vMapUv.y)<.0||max(vMapUv.x,vMapUv.y)>1.)discard;
           #include <map_fragment>
           vec2 tile=vMapUv*uSize;
           float dirt=texture2D(uPavement,tile*.084).g;

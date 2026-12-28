@@ -2,10 +2,41 @@
 uniform sampler2D uColor,uRock,uRockN,uStrata,uTurf,uAsphalt,uBiomes;
 uniform vec4 uRect;
 uniform float uStep;
+uniform sampler2D uTile0,uTile1,uTile2,uTile3;
+uniform vec3 uArea0,uArea1,uArea2,uArea3;
+
+vec3 nearPhoto(vec3 fallback,vec2 p,vec3 region,sampler2D tile,vec2 dx,vec2 dy,float fade){
+ vec2 uv=(p-region.xy)/768.;
+ if(region.z>0.&&min(uv.x,uv.y)>=.0&&max(uv.x,uv.y)<1.)
+   return mix(fallback,textureGrad(tile,uv,dx,dy).rgb,fade*region.z);
+ return fallback;
+}
 varying vec3 vWorld,vNormal;
 varying float vShadow;
 
 float luma(vec3 a){return dot(a,vec3(.245,.67,.085));}
+// One RG cover sample contains canopy height and either a roof height or road.
+// Both are in metre space. Trace tree/roof silhouettes in the sun direction.
+float reliefHeight(vec2 mask){
+ return mask.r*21.25;
+}
+vec2 contactLight(vec2 uv,vec2 extent,vec2 mask,float d) {
+ float own=reliefHeight(mask);
+ float ao=smoothstep(.55,7.,own);
+ if(d>3400.||uSun.y<.012)return vec2(.0,ao);
+ float scale=max(1.,uStep*.45);
+ float shadow=0.;
+ float t=1.91*scale;
+ vec2 ray=uSun.xz/extent;
+ for(int i=0;i<5;i++){
+    float blocker=reliefHeight(texture2D(uBiomes,uv+t*ray).rg);
+    float intercept=blocker-t*max(.11,uSun.y);
+    shadow=max(shadow,smoothstep(.15,1.16+t*.16,intercept));
+    if(i<2)ao=max(ao,.57*smoothstep(.7,10.,blocker));
+    t*=1.89;
+ }
+ return vec2(shadow*(1.-smoothstep(1040.,3400.,d)),ao);
+}
 void main(){
  #include <logdepthbuf_fragment>
  vec3 n=normalize(vNormal);
@@ -15,16 +46,27 @@ void main(){
  vec2 p=vWorld.xz;
  vec2 uv=(p-uRect.xy)/uRect.zw;
  vec3 albedo=texture2D(uColor,uv).rgb;
- vec3 biome=texture2D(uBiomes,uv).rgb;
- float road=smoothstep(.28,.72,biome.g);
+ vec2 photoDx=dFdx(p)/768.,photoDy=dFdy(p)/768.;
+ float detail=(1.-smoothstep(185.,371.,length(p-uEye.xz)))*(1.-smoothstep(495.,973.,d));
+ if(detail>.003){
+   albedo=nearPhoto(albedo,p,uArea0,uTile0,photoDx,photoDy,detail);
+   albedo=nearPhoto(albedo,p,uArea1,uTile1,photoDx,photoDy,detail);
+   albedo=nearPhoto(albedo,p,uArea2,uTile2,photoDx,photoDy,detail);
+   albedo=nearPhoto(albedo,p,uArea3,uTile3,photoDx,photoDy,detail);
+ }
+ vec2 extent=uRect.zw-vec2(uStep);
+ vec2 coverUV=(p-uRect.xy)/extent;
+ vec2 biome=texture2D(uBiomes,coverUV).rg;
+ vec2 occlusion=contactLight(coverUV,extent,biome,d);
+ float road=smoothstep(.48,.74,biome.g);
  float slope=1.-smoothstep(.40,.75,n.y);
  float forest=sat((albedo.g-min(albedo.r,albedo.b))*6.4-.22);
  float shore=1.-smoothstep(.0,5.2,vWorld.y);
  float macro=fbm(p*.052);
- float growth=smoothstep(.018,.45,biome.r);
- vec3 grass=mix(vec3(.112,.198,.089),vec3(.36,.485,.153),macro);
+ float growth=smoothstep(.026,.32,biome.r)*(1.-smoothstep(.02,.16,biome.g));
+ vec3 grass=mix(vec3(.174,.222,.126),vec3(.454,.48,.252),macro);
  albedo=mix(albedo,grass*(.49+albedo.g),forest*.57);
- albedo=mix(albedo,vec3(.122,.253,.139)*(.71+albedo.g+.36*(macro-.5)),growth*.73);
+ albedo=mix(albedo,vec3(.225,.323,.169)*(.72+albedo.g+.63*(macro-.5)),growth*.86);
 
  // Volcanic outcrops. Fixed-space planar projections prevent smears and swimming
  // across steep walls. Split vertical strata and fine rock over different spans.
@@ -67,13 +109,18 @@ void main(){
     vec3 asphalt=vec3(.26,.282,.29)+(.089*macro)+(street-.308)*factor*.86;
     albedo=mix(albedo,asphalt,road*(1.-shore)*mix(.84,.52,smoothstep(2.,7.,uStep)));
  }
- float direct=max(.0,dot(n,uSun))*vShadow*sunPatch(vWorld);
+ float direct=max(.0,dot(n,uSun))*vShadow*sunPatch(vWorld)*(1.-occlusion.x*.84);
+ // Retain a fine canopy and forest shadow texture beyond the last individual tree.
+ float farWood=growth*smoothstep(450.,1300.,d);
+ float tips=fbm(p*.291);
+ albedo*=1.+(tips-.49)*1.37*farWood;
+ direct*=1.-farWood*(.37-.33*tips);
  vec3 skyTint=mix(vec3(.22,.318,.50),vec3(.52,.64,.754),uDay);
  vec3 sun=direct*sunRGB()*(1.-overcast()*.79)*1.06;
  vec3 lit=albedo*(skyTint*(.556+.444*n.y)+sun);
  lit*=mix(.26,1.,max(uDay,.72*uLow))*(1.-.18*uRain);
  // Directional ambient occlusion at building/forest edges.
- lit*=mix(1.,.73,biome.b);
+ lit*=1.-occlusion.y*mix(.34,.03,smoothstep(450.,1400.,d));
  float rotorShadow=length((p-uRotor.xz)+uSun.xz*(uRotor.y-vWorld.y)/max(.26,uSun.y));
  lit*=1.-.31*(1.-smoothstep(1.,5.,rotorShadow))*uDay*(1.-smoothstep(8.,150.,uRotor.y-vWorld.y));
  vec3 color=haze(lit,dir,d,vWorld.y);
