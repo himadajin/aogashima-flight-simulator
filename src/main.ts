@@ -1,3 +1,4 @@
+import {measureCadence} from './player/budget'
 import {World} from './graphics/world'
 import {Terrain} from './world/terrain'
 import {Game} from './player/game'
@@ -12,9 +13,10 @@ async function start(){
   const canvas=document.querySelector<HTMLCanvasElement>('#world')!
   ui.innerHTML=loading
   if(!window.WebGL2RenderingContext)throw Error('WebGL 2 に対応したブラウザで開いてください。')
+  const cadence=measureCadence()
   const world=new World(canvas,await Terrain.load())
   await world.load()
-  const game=new Game(world,ui)
+  const game=new Game(world,ui,cadence())
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault()
     game.stop()

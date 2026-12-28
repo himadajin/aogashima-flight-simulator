@@ -1,19 +1,22 @@
 import * as T from 'three'
 import common from './glsl/common.glsl?raw'
-import type {Land} from './land'
+import {gridPatch,type Land} from './land'
 
 /** One reduced-resolution draw of the currently visible terrain patches, mirrored
  * about sea level. The main pass distorts this image with the wave slopes. */
 export class Reflection {
   private readonly map=new T.WebGLRenderTarget(4,4,{minFilter:T.LinearFilter})
-  private readonly geometry=new Map<Land,T.Mesh>()
+  private readonly geometry=new Map<Land,T.Mesh<T.InstancedBufferGeometry>>()
   readonly uniforms={
     uMirror:{value:this.map.texture},uMirrorWeight:{value:0},uFocal:{value:new T.Vector2()}
   }
   private readonly previousColor=new T.Color()
   private stage(land:Land){
     let mesh=this.geometry.get(land)
-    if(mesh)return mesh
+    if(mesh){
+      mesh.geometry.instanceCount=land.mesh.geometry.instanceCount
+      return mesh
+    }
     const material=new T.ShaderMaterial({
       uniforms:land.mesh.material.uniforms,side:T.DoubleSide,
       vertexShader:common+`
@@ -46,7 +49,11 @@ export class Reflection {
           gl_FragColor=vec4(color,1.);
         }`
     })
-    mesh=new T.Mesh(land.mesh.geometry,material)
+    // Ripple distortion hides sub-metre features. Share the same patch stream
+    // but sample every fourth vertex to avoid drawing the full island twice.
+    const {g}=gridPatch(8,land.patches)
+    g.instanceCount=land.mesh.geometry.instanceCount
+    mesh=new T.Mesh(g,material)
     mesh.frustumCulled=false
     this.geometry.set(land,mesh)
     return mesh

@@ -1,3 +1,4 @@
+import {FrameBudget} from './budget'
 import {Aircraft} from '../aircraft/aircraft'
 import type {World} from '../graphics/world'
 import {Flight, NEUTRAL, STEP, type Assist, type ControlMode, type Start} from '../sim/flight'
@@ -40,8 +41,7 @@ export class Game {
   private hideHUD=false
   private capture=false
   private readonly approach=new PassengerApproach()
-  private performanceWindow:number[]=[]
-  private adjustAfter=4
+  private readonly budget:FrameBudget
   private visibleFrames=0
   private unlockOnce=false
   private pausedFrames=0
@@ -50,7 +50,8 @@ export class Game {
   private hiddenAtStart=false
   // An inspection camera hook is assigned only by the development entry point.
   inspect?:(game:Game)=>void
-  constructor(readonly world:World,ui:HTMLElement){
+  constructor(readonly world:World,ui:HTMLElement,target:number){
+    this.budget=new FrameBudget(target)
     this.f=new Flight(world.terrain)
     this.f.obstacles=world.obstacles
     this.rig=new CameraRig(world.camera)
@@ -101,7 +102,7 @@ export class Game {
   private resize(){
     this.world.resize()
     this.pausedFrames=0
-    this.adjustAfter=4
+    this.budget.reset()
   }
   private settings(updateSize=false){
     const p=this.p
@@ -217,7 +218,7 @@ export class Game {
     this.rig.switch('chase')
     this.setWeather({})
     this.clearPanels()
-    this.adjustAfter=4
+    this.budget.reset()
     if(!recover){
       if(this.f.grounded)this.showNote(document.body.dataset.device==='touch'?'左パッド ↑　離陸':
         document.body.dataset.device==='pad'?'RT　離陸':'R　離陸　　 W　前進','PlaneTakeoff',4)
@@ -395,21 +396,12 @@ export class Game {
 
   private frameBudget(dt:number){
     if(this.p.graphics!=='auto'||this.current||dt<=0)return
-    this.adjustAfter-=dt
-    this.performanceWindow.push(dt)
-    if(this.adjustAfter>0)return
-    const samples=this.performanceWindow.sort((a,b)=>a-b)
-    const target=matchMedia('(any-pointer: coarse)').matches?1/30:1/60
-    const slow=samples[Math.floor(samples.length*.83)]/target
     const old=this.world.quality
-    const next=slow>1.34?Math.max(.025,old-(slow>1.9?.2:.085)):
-      slow<1.085?Math.min(this.resolution,old+.046):old
+    const next=this.budget.evaluate(dt,old,this.resolution)
     if(Math.abs(next-old)>.008){
       this.world.quality=next
       this.world.resize()
     }
-    samples.length=0
-    this.adjustAfter=4
   }
   private flightStep(dt:number){
     const {f,rig,w,heli}=this
@@ -442,7 +434,6 @@ export class Game {
       f.events.length=0
       if(f.failed)this.open('crash')
     }
-    if(this.current||this.screen==='photo')this.setWeather({})
     heli.update(f,Math.min(this.sum/STEP,1),rig.inside)
     if(rig.inside)heli.furniture.update(f,w)
     rig.update(f,heli.root,this.current?0:dt,this.screen==='photo'?input:NEUTRAL)

@@ -2,17 +2,17 @@
 #include <logdepthbuf_pars_vertex>
 uniform sampler2D uHeight;
 uniform vec4 uRect;
-uniform sampler2D uFine0,uFine1,uFine2,uFine3;
+uniform highp sampler2DArray uFine;
 uniform vec3 uGrid0,uGrid1,uGrid2,uGrid3;
-float residual(vec2 p,vec3 region,sampler2D heights) {
+float residual(vec2 p,vec3 region,int layer) {
  vec2 d=(p-region.xy)*2.;
  if(region.z==0.||min(d.x,d.y)<0.||max(d.x,d.y)>=1536.)return 0.;
- float b=texelFetch(heights,ivec2(d),0).r*255.-128.;
+ float b=texelFetch(uFine,ivec3(ivec2(d),layer),0).r*255.-128.;
  return b*abs(b)/409.6;
 }
 float reliefAt(vec2 p) {
- return residual(p,uGrid0,uFine0)+residual(p,uGrid1,uFine1)
-    +residual(p,uGrid2,uFine2)+residual(p,uGrid3,uFine3);
+ return residual(p,uGrid0,0)+residual(p,uGrid1,1)
+    +residual(p,uGrid2,2)+residual(p,uGrid3,3);
 }
 uniform float uStep;
 attribute vec4 patchLoc;

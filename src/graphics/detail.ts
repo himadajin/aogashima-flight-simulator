@@ -11,7 +11,7 @@ interface Tile {
   z:number
   url:string
   texture?:T.Texture
-  height?:T.DataTexture
+  height?:Uint8Array
   reliefPending?:boolean
   reliefRetry?:number
   reliefUsed?:number
@@ -29,10 +29,12 @@ export class Detail {
     texture:{value:empty as T.Texture},region:{value:new T.Vector3(0,0,0)}
   }))
   private readonly grids=Array.from({length:4},()=>({
-    height:{value:empty as T.Texture},origin:{value:new T.Vector3(0,0,0)}
+    id:-1,origin:{value:new T.Vector3(0,0,0)}
   }))
-  readonly uniforms=Object.fromEntries(this.slots.flatMap((s,i)=>[
-    ['uFine'+i,this.grids[i].height],['uGrid'+i,this.grids[i].origin],
+  private readonly bytes:Uint8Array
+  private readonly array:T.DataArrayTexture
+  readonly uniforms:Record<string,T.IUniform>=Object.fromEntries(this.slots.flatMap((s,i)=>[
+    ['uGrid'+i,this.grids[i].origin],
     ['uTile'+i,s.texture],['uArea'+i,s.region]
   ]))
   private readonly tiles=new Map<number,Tile>()
@@ -42,7 +44,18 @@ export class Detail {
   private loaded=false
   private readonly activeGrids=new Set<Tile>()
   get spec(){return this.field.spec}
-  constructor(readonly field:HeightField){}
+  constructor(readonly field:HeightField){
+    // A single sampler for all four residuals leaves room for the colour,
+    // surface and shadow maps on WebGL 2 devices with 16 texture units.
+    const size=field.relief?SAMPLES:1, layers=field.relief?4:1
+    this.bytes=new Uint8Array(size*size*layers)
+    const a=this.array=new T.DataArrayTexture(this.bytes,size,size,layers)
+    a.format=T.RedFormat
+    a.minFilter=a.magFilter=T.NearestFilter
+    a.unpackAlignment=1
+    a.needsUpdate=true
+    this.uniforms.uFine={value:a}
+  }
   async index(){
     if(this.loaded||performance.now()<this.retry)return
     this.loaded=true
@@ -83,11 +96,7 @@ export class Detail {
     try{
       const bytes=new Uint8Array(await fetchBinary(tile.name+'.bin'))
       this.field.relief!.set(tile.id,bytes)
-      const height=new T.DataTexture(bytes,SAMPLES,SAMPLES,T.RedFormat,T.UnsignedByteType)
-      height.unpackAlignment=1
-      height.minFilter=height.magFilter=T.NearestFilter
-      height.needsUpdate=true
-      tile.height=height
+      tile.height=bytes
       this.activeGrids.add(tile)
     }catch{
       tile.reliefRetry=performance.now()+30000
@@ -96,7 +105,7 @@ export class Detail {
   private heights(eye:T.Vector3,body:T.Vector4,now:number){
     if(!this.field.relief)return
     const s=this.spec
-    let n=0
+    for(const slot of this.grids)slot.origin.value.z=0
     // Retain the contact grid below the helicopter even in ground and photo views.
     for(const p of [eye,body]){
       if(p.y>1060||p.z<s.z-500||p.z>s.z+s.rows*s.step+500||
@@ -110,21 +119,22 @@ export class Detail {
         if(!tile.height){
           if(!tile.reliefPending&&now>=(tile.reliefRetry??0))void this.requestGrid(tile)
         }else if(p===eye){
-          const slot=this.grids[n++]
-          slot.height.value=tile.height
+          const layer=(i&1)+2*(j&1)
+          const slot=this.grids[layer]
+          if(slot.id!==tile.id){
+            this.bytes.set(tile.height,layer*SAMPLES*SAMPLES)
+            this.array.addLayerUpdate(layer)
+            this.array.needsUpdate=true
+            slot.id=tile.id
+          }
           slot.origin.value.set(tile.x,tile.z,1)
         }
       }
-    }
-    for(;n<4;n++){
-      this.grids[n].height.value=empty
-      this.grids[n].origin.value.z=0
     }
     for(const tile of this.activeGrids){
       const used=tile.reliefUsed??0
       if(used<now&&(this.activeGrids.size>5||now-used>4500)){
         this.field.relief.drop(tile.id)
-        tile.height?.dispose()
         tile.height=undefined
         this.activeGrids.delete(tile)
       }

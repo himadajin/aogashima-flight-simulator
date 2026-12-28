@@ -12,7 +12,8 @@ import frag from './glsl/terrain-frag.glsl?raw'
 
 const N=32
 const MAX_PATCHES=2800
-function gridPatch(){
+export function gridPatch(resolution=N,locations?:T.InstancedBufferAttribute){
+  const N=resolution
   const g=new T.InstancedBufferGeometry()
   const vertices:number[]=[],indices:number[]=[]
   // A single 32x32 template. Downward perimeter strips seal adjacent levels.
@@ -24,7 +25,7 @@ function gridPatch(){
   }
   g.setIndex(indices)
   g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  const patches=new T.InstancedBufferAttribute(new Float32Array(MAX_PATCHES*4),4)
+  const patches=locations??new T.InstancedBufferAttribute(new Float32Array(MAX_PATCHES*4),4)
   patches.setUsage(T.DynamicDrawUsage)
   g.setAttribute('patchLoc',patches)
   return {g,patches}
