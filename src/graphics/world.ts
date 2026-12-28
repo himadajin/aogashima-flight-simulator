@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {Environment} from './environment'
 import {Terrain} from '../world/terrain'
 import type {Weather} from '../sim/weather'
 import {Land} from './land'
@@ -11,6 +12,7 @@ export class World {
   readonly scene=new T.Scene()
   readonly camera=new T.PerspectiveCamera(52,1,.22,157000)
   readonly atmo=new Atmosphere()
+  readonly environment=new Environment(this.atmo)
   readonly sky=new Sky(this.atmo)
   readonly islands:{aoga:Land,hachi:Land}
   readonly sea:Sea
@@ -21,6 +23,14 @@ export class World {
     const r=this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,
       powerPreference:'high-performance',logarithmicDepthBuffer:true})
     r.autoClear=false
+    r.shadowMap.enabled=true
+    r.shadowMap.type=T.PCFShadowMap
+    this.sunlight.castShadow=true
+    this.sunlight.shadow.mapSize.set(1024,1024)
+    Object.assign(this.sunlight.shadow.camera,{left:-9,right:9,bottom:-9,top:9,near:.2,far:40})
+    this.sunlight.shadow.camera.updateProjectionMatrix()
+    this.sunlight.shadow.normalBias=.012
+    this.sunlight.shadow.bias=-.00009
     r.info.autoReset=false
     const a=new Land(terrain.aoga,this.atmo,this.sky)
     const b=new Land(terrain.hachi,this.atmo,this.sky)
@@ -47,12 +57,13 @@ export class World {
     r.info.reset()
     cam.updateMatrixWorld()
     this.atmo.update(weather,cam.position,this.quality,body,rpm)
+    this.environment.update(r,this.scene,weather)
     this.sky.render(r,cam,this.quality)
     this.sunlight.target.position.copy(body)
-    this.sunlight.position.copy(weather.sun).multiplyScalar(500).add(body)
-    this.sunlight.intensity=weather.daylight*(3.05-weather.rainfall*2.5)
+    this.sunlight.position.copy(weather.sun).multiplyScalar(20).add(body)
+    this.sunlight.intensity=weather.daylight*(2.48-weather.rainfall*1.95)
     this.sunlight.color.setRGB(1,1-weather.lowSun*.58,1-weather.lowSun*.85)
-    this.ambient.intensity=.19+weather.daylight*1.6
+    this.ambient.intensity=.12+weather.daylight*1.16
     islands.aoga.update(cam,this.quality)
     islands.hachi.update(cam,this.quality)
     this.sea.nearest(cam.position.z<-35000?islands.hachi:islands.aoga)
