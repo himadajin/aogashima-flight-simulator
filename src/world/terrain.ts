@@ -91,3 +91,12 @@ export class Terrain implements Surface {
     return new Terrain(a,h)
   }
 }
+
+/** East apron alongside the terminal, measured from the Tokyo orthomosaic. */
+export const AIRPORT = { x: 2172, z: -73129, y: 88.90, bearing: 160 }
+export const CALDERA = { x: 671, z: 410 }
+export const PORT = { x: -170, z: 1004 }
+export const DESTINATIONS = {
+  aoga:{...HELIPORT, label:'青ヶ島', name:'青ヶ島ヘリポート'},
+  hachi:{...AIRPORT, label:'八丈島', name:'八丈島空港'},
+}
