@@ -51,6 +51,7 @@ export class Game {
   inspect?:(game:Game)=>void
   constructor(readonly world:World,ui:HTMLElement){
     this.f=new Flight(world.terrain)
+    this.f.obstacles=world.obstacles
     this.rig=new CameraRig(world.camera)
     this.heli=new Aircraft(world.atmo)
     world.scene.add(this.heli.root)

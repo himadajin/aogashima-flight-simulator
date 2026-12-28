@@ -46,3 +46,15 @@ AW139の機体、島のマーク、塗装、計器は本作で作成。機番は
 ## 表示・UI
 
 等高線は `scripts/geo/charts.py` で前述の標高データから作成し、航路図の島内でのみ縮尺を変えた。Three.js、Lucide、Montserrat、Barlow Condensed、Cormorant Garamond の配布条件は [licenses.txt](../public/licenses.txt) に収録。
+
+## 舗装・地表の近景
+
+[Poly Haven の CC0 素材](https://polyhaven.com/license)をゲーム用にWebPへ変換した。東京都の地形に合わせてシェーダー内で着色、合成、縮尺変更。地質や舗装を現地で記録した素材とは区別して扱う。
+
+| 素材 | 使用箇所 |
+|---|---|
+| [Rock Face 03](https://polyhaven.com/a/rock_face_03)、[Cliff Side](https://polyhaven.com/a/cliff_side) | 急斜面の陰影、岩の凹凸 |
+| [Sparse Grass](https://polyhaven.com/a/sparse_grass) | 草地の微細な色調 |
+| [Asphalt 02](https://polyhaven.com/a/asphalt_02)、[Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) | 道路、滑走路、着陸帯、エプロン |
+
+空港の建物、灯火、車両、吹き流し、ヘリポートの柵と塗装は、配置・外形の一部を空中写真とPLATEAUから取得し、細部をゲーム用に新規造形。実空港の運用状態を示すものではない。

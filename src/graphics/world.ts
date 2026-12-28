@@ -1,7 +1,11 @@
 import * as T from 'three'
+import {airfields} from '../scenery/airfields'
+import type {Site} from '../scenery/site'
+import {ObstaclesGrid} from '../world/obstacles'
 import {Environment} from './environment'
 import {Terrain} from '../world/terrain'
 import type {Weather} from '../sim/weather'
+import {Surfaces} from './surfaces'
 import {Land} from './land'
 import {Sea} from './sea'
 import {Sky} from './sky'
@@ -15,9 +19,12 @@ export class World {
   readonly environment=new Environment(this.atmo)
   readonly sky=new Sky(this.atmo)
   readonly islands:{aoga:Land,hachi:Land}
+  readonly surfaces=new Surfaces()
   readonly sea:Sea
   readonly sunlight=new T.DirectionalLight()
   readonly ambient=new T.HemisphereLight(0xcdeaff,0x556e77)
+  readonly obstacles=new ObstaclesGrid()
+  sites:Site[]=[]
   quality=1
   constructor(canvas:HTMLCanvasElement,readonly terrain:Terrain) {
     const r=this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,
@@ -32,15 +39,17 @@ export class World {
     this.sunlight.shadow.normalBias=.012
     this.sunlight.shadow.bias=-.00009
     r.info.autoReset=false
-    const a=new Land(terrain.aoga,this.atmo,this.sky)
-    const b=new Land(terrain.hachi,this.atmo,this.sky)
+    const a=new Land(terrain.aoga,this.atmo,this.sky,this.surfaces)
+    const b=new Land(terrain.hachi,this.atmo,this.sky,this.surfaces)
     this.islands={aoga:a,hachi:b}
     this.sea=new Sea(this.atmo,this.sky,a)
     this.scene.add(a.mesh,b.mesh,this.sea.mesh,this.sunlight,this.sunlight.target,this.ambient)
     this.resize()
   }
   async load(){
-    await Promise.all([this.sea.load(),this.islands.aoga.texture(false),this.islands.hachi.texture(false)])
+    await Promise.all([this.surfaces.load(),this.sea.load(),this.islands.aoga.texture(false),this.islands.hachi.texture(false)])
+    this.sites=airfields(this)
+    for(const s of this.sites)this.scene.add(s.root)
     await this.islands.aoga.texture(true)
     this.islands.hachi.texture(true).catch(e=>console.warn(e))
   }
@@ -67,6 +76,7 @@ export class World {
     islands.aoga.update(cam,this.quality)
     islands.hachi.update(cam,this.quality)
     this.sea.nearest(cam.position.z<-35000?islands.hachi:islands.aoga)
+    for(const site of this.sites)site.update(cam,weather,r.domElement.height)
     r.render(this.scene,cam)
   }
 }

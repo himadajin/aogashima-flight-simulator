@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { dataURL, type HeightField } from '../world/terrain'
 import type { Atmosphere } from './atmosphere'
+import type { Surfaces } from './surfaces'
 import type { Sky } from './sky'
 import common from './glsl/common.glsl?raw'
 import cloudLayer from './glsl/cloud-layer.glsl?raw'
@@ -98,7 +99,7 @@ export class Land {
   private readonly visibleBox=new T.Box3()
   private color?:T.Texture
   private hd=false
-  constructor(readonly field:HeightField,atmo:Atmosphere,sky:Sky){
+  constructor(readonly field:HeightField,atmo:Atmosphere,sky:Sky,surfaces:Surfaces){
     const {g,patches}=gridPatch()
     this.patches=patches
     const {spec:s}=field
@@ -106,7 +107,7 @@ export class Land {
     this.rect=new T.Vector4(s.x,s.z,s.cols*s.step,s.rows*s.step)
     this.nodes=makeTree(field)
     const mat=new T.ShaderMaterial({
-      uniforms:{...atmo.uniforms,...sky.uniforms,
+      uniforms:{...atmo.uniforms,...sky.uniforms,...surfaces.maps,uBiomes:{value:null},
         uRect:{value:this.rect},uHeight:{value:this.map},uStep:{value:s.step},
         uColor:{value:null}},
       vertexShader:common+vert,fragmentShader:common+cloudLayer+frag,

@@ -355,3 +355,11 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Poly Haven assets, CC0 1.0
+https://polyhaven.com/license
+https://polyhaven.com/a/rock_face_03
+https://polyhaven.com/a/cliff_side
+https://polyhaven.com/a/sparse_grass
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/concrete_floor_02
