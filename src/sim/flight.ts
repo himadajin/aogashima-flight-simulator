@@ -281,7 +281,7 @@ export class Flight {
 
   private sampleAir(w:Weather) {
     const p=this.position
-    w.windAt(p.x,p.y,p.z,this.wind)
+    w.windAt(p.x,p.y,p.z,this.wind,this.surface)
     this.airflow.subVectors(this.velocity,this.wind)
     this.airspeed=Math.hypot(this.airflow.x,this.airflow.z)
     this.invQ.copy(this.quaternion).invert()

@@ -143,10 +143,12 @@ class FlightMix {
     set(this.fan.frequency,(554+power*36)*pitch)
     set(this.turbine.gain,.0042*gain*rpm*rpm)
     set(this.blade.frequency,blade*pitch)
-    const breeze=w.config.windSpeed/20
-    const motion=cam.view==='ground'||cam.free?0:high
-    set(this.wind.gain,(.007+.22*motion+breeze*.056)*(indoor?.27:1))
-    set(this.rush.frequency,170+268*motion+72*breeze)
+    const observer=cam.view==='ground'||cam.free
+    const breeze=observer?w.config.windSpeed/20:clamp(f.wind.length()/20,0,1.4)
+    const buffet=observer?0:clamp(Math.abs(f.wind.y)*.22,0,1)
+    const motion=observer?0:high
+    set(this.wind.gain,(.007+.22*motion+breeze*.056+buffet*.036)*(indoor?.27:1))
+    set(this.rush.frequency,170+268*motion+72*breeze+141*buffet)
     set(this.rain.gain,(indoor?.011:.034)*w.rainfall*(.93+.07*Math.sin(t*2.1)))
     set(this.surf.gain,(indoor?.25:1)*lerp(2.65,.06,smoothstep(p.y,4,490))*(1+Math.sin(t*.17)*.12))
   }

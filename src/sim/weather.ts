@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from 'three'
+import type {Surface} from '../world/terrain'
 
 export const DEG = Math.PI / 180
 export const PI2 = Math.PI * 2
@@ -80,7 +81,7 @@ export class Weather {
     this.range=lerp(this.range,lerp(sky.visibility*1000*(.8+.4*patch),94000,above),change)
   }
 
-  windAt(x:number,y:number,z:number,out:Vector3) {
+  windAt(x:number,y:number,z:number,out:Vector3,terrain?:Surface) {
     const p=x-this.offset.x,q=z-this.offset.z,t=this.elapsed
     const gust=this.config.windSpeed*(.05+.16*this.rainfall)
     const shear=.83+.24*smoothstep(y,0,1200)
@@ -88,6 +89,31 @@ export class Weather {
     out.x+=gust*(Math.sin(p*.013+q*.018+t*.51)+.31*Math.sin(q*.075-t*1.9))
     out.z+=gust*(Math.sin(p*.016-q*.012-t*.36)+.24*Math.sin(t*2.4+p*.032))
     out.y=gust*(.4*Math.cos(p*.023-q*.02+t*.86)+.13*Math.sin(t*4+q*.092))
+    if(terrain?.windHeight&&this.config.windSpeed>.04&&y<1520){
+      // Resolve broad relief along the wind, independently of the 50 cm
+      // collision tiles. Combine a short slope at the lip of a cliff with a
+      // longer slope so lift begins before the aircraft crosses the coast.
+      const speed=this.config.windSpeed
+      const dx=this.wind.x/speed,dz=this.wind.z/speed
+      const ground=terrain.windHeight(x,z),agl=y-ground
+      const nearGround=smoothstep(agl,1.8,19)
+      const exposure=nearGround*(1-smoothstep(agl,55,605))
+      if(exposure>0){
+        const ahead=terrain.windHeight(x+dx*83,z+dz*83)
+        const behind=terrain.windHeight(x-dx*83,z-dz*83)
+        const forward=terrain.windHeight(x+dx*258,z+dz*258)
+        const back=terrain.windHeight(x-dx*258,z-dz*258)
+        const grade=(ahead-behind)*.00365+(forward-back)*.00074
+        const lee=exposure*smoothstep(Math.max(back,behind)-ground,10,176)
+        const wave=Math.tanh(1.84*grade)
+        const buffet=Math.sin(t*2.23+q*.04)*Math.cos(t*.84+p*.046)+.33*Math.sin(t*3.7+q*.12)
+        const sideways=lee*speed*.14*buffet
+        const gain=1-lee*.369+exposure*wave*.045
+        out.x=out.x*gain-dz*sideways
+        out.z=out.z*gain+dx*sideways
+        out.y+=speed*(exposure*wave*(wave>0?.229:.136)+lee*.118*buffet)
+      }
+    }
     return out
   }
 }

@@ -85,6 +85,8 @@ export function gradePad(field:HeightField,x:number,z:number,alt:number,width:nu
 
 export interface Surface {
   height(x:number,z:number):number
+  /** Filtered, persistent topography used for wind, independent of tile streaming. */
+  windHeight?(x:number,z:number):number
 }
 
 export class Terrain implements Surface {
@@ -105,6 +107,9 @@ export class Terrain implements Surface {
   }
   height(x:number,z:number):number {
     return z<-35000 ? this.hachi.at(x,z) : quayHeight(x,z,this.aoga.at(x,z))
+  }
+  windHeight(x:number,z:number){
+    return Math.max(0,(z< -35000?this.hachi:this.aoga).baseAt(x,z))
   }
   static async load() {
     const [a,h]=await Promise.all([HeightField.load('aoga'),HeightField.load('hachi')])
