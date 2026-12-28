@@ -11,5 +11,10 @@ export default defineConfig({
       ] } },
     },
   },
-  server: { host: '127.0.0.1' },
+  server: {
+    host: '127.0.0.1',
+    // Raw lidar, verification footage and the Python environment are local
+    // working data. Changes here should never interrupt an ongoing flight.
+    watch: { ignored: ['**/.cache/**', '**/.venv/**', '**/output/**'] },
+  },
 })
