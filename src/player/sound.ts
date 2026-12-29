@@ -4,14 +4,14 @@ import {clamp, lerp, smoothstep, type Weather} from '../sim/weather'
 import {random} from '../graphics/atmosphere'
 import type {CameraRig} from './camera'
 
-function volume(context:AudioContext,target:AudioNode,level=0){
+function volume(context:BaseAudioContext,target:AudioNode,level=0){
   const output=context.createGain()
   output.gain.value=level
   output.connect(target)
   return output
 }
 
-function filter(context:AudioContext,target:AudioNode,type:BiquadFilterType,hz:number,q=.6){
+function filter(context:BaseAudioContext,target:AudioNode,type:BiquadFilterType,hz:number,q=.6){
   const node=context.createBiquadFilter()
   node.type=type
   node.frequency.value=hz
@@ -20,7 +20,7 @@ function filter(context:AudioContext,target:AudioNode,type:BiquadFilterType,hz:n
   return node
 }
 
-function noise(context:AudioContext){
+function noise(context:BaseAudioContext){
   const buf=context.createBuffer(2,Math.floor(context.sampleRate*4.77),context.sampleRate)
   const rng=random(851)
   for(let c=0;c<2;c++){
@@ -29,21 +29,22 @@ function noise(context:AudioContext){
   }
   return buf
 }
-function loopSource(context:AudioContext,buf:AudioBuffer,out:AudioNode){
+function loopSource(context:BaseAudioContext,buf:AudioBuffer,out:AudioNode,at=0){
   const source=context.createBufferSource()
   source.buffer=buf
   source.loop=true
   source.connect(out)
-  source.start()
+  source.start(at)
   return source
 }
-async function recording(context:AudioContext,file:string,out:AudioNode) {
+async function recording(context:BaseAudioContext,file:string,out:AudioNode) {
   const res=await fetch(new URL('sound/'+file+'.mp3',document.baseURI))
   if(!res.ok)throw Error('音声 '+file+' を読み込めませんでした')
   return loopSource(context,await context.decodeAudioData(await res.arrayBuffer()),out)
 }
 
-class FlightMix {
+export class FlightMix {
+  readonly ready:Promise<void>
   private readonly master:GainNode
   private readonly lowPass:BiquadFilterNode
   private readonly panner:StereoPannerNode
@@ -61,7 +62,7 @@ class FlightMix {
   private readonly relative=new Vector3()
   private clip?:AudioBufferSourceNode
   private last=-2
-  constructor(private ac:AudioContext) {
+  constructor(private ac:BaseAudioContext) {
     const limiter=ac.createDynamicsCompressor()
     limiter.threshold.value=-9;limiter.knee.value=9;limiter.ratio.value=6
     limiter.attack.value=.004;limiter.release.value=.23
@@ -81,8 +82,11 @@ class FlightMix {
     loopSource(ac,white,filter(ac,pulse,'bandpass',122,1.05))
     this.engine=volume(ac,low)
     this.surf=volume(ac,main)
-    recording(ac,'coast',this.surf).catch(e=>console.warn(e))
-    recording(ac,'turbine',this.engine).then(src=>{this.clip=src}).catch(e=>console.warn(e))
+    this.ready=Promise.all([
+      recording(ac,'coast',this.surf),
+      recording(ac,'turbine',this.engine).then(src=>{this.clip=src}),
+    ]).then(()=>{})
+    this.ready.catch(e=>console.warn(e))
     // Drive the broad wash and cabin resonances from blade passage frequency.
     this.blade=ac.createOscillator()
     const harmonics=[0,.47,.82,.23,.23,.21,.11,.093,.07,.04,.03,.02,.01]
@@ -100,23 +104,22 @@ class FlightMix {
     this.fan.start()
   }
 
-  contact(intensity:number){
-    const a=this.ac,t=a.currentTime
+  contact(intensity:number,t=this.ac.currentTime){
+    const a=this.ac
     const envelope=volume(a,this.lowPass)
     envelope.gain.setValueAtTime(0,t)
     envelope.gain.linearRampToValueAtTime(.23+intensity*1.4,t+.011)
     envelope.gain.exponentialRampToValueAtTime(.0001,t+.66)
     const resonance=filter(a,envelope,'lowpass',620,.84)
     resonance.frequency.exponentialRampToValueAtTime(76,t+.32)
-    loopSource(a,this.noise,resonance).stop(t+.71)
+    loopSource(a,this.noise,resonance,t).stop(t+.71)
   }
 
   silence(){
     this.master.gain.setTargetAtTime(0,this.ac.currentTime,.045)
     this.last=-1
   }
-  update(f:Flight,w:Weather,cam:CameraRig,level:number) {
-    const a=this.ac,t=a.currentTime
+  update(f:Flight,w:Weather,cam:CameraRig,level:number,t=this.ac.currentTime) {
     if(t-this.last<.026)return
     this.last=t
     const set=(value:AudioParam,n:number,time=.085)=>value.setTargetAtTime(n,t,time)
