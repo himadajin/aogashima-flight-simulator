@@ -242,7 +242,9 @@ export class Game {
     this.rig.switch(view)
     if(this.rig.passenger&&!this.f.grounded&&this.f.mode==='manual')this.f.setMode('cruise')
     this.clearPanels()
-    this.showNote(CAMERAS[view],'SwitchCamera',1.55)
+    // The seat switch already identifies the active side of the cabin.
+    if(this.rig.passenger)this.note.classList.remove('active')
+    else this.showNote(CAMERAS[view],'SwitchCamera',1.55)
   }
   private photo(){
     if(this.screen==='photo'){

@@ -71,7 +71,8 @@ export function instruments(){
         ${flightside('hover','LocateFixed','Space','ホバー')}
         ${flightside('controls','Gamepad2','I','操作')}
       </div>
-      <div class="seatbar">${iconButton('side','反対の窓','SwitchCamera')}<span id="seat"></span>
+      <div class="seatbar">
+        <button data-act="side" title="反対の窓へ">${ico('SwitchCamera')}<span id="seat" aria-live="polite"></span></button>
         <button data-act="view-chase">${ico('Joystick')} 操縦へ</button></div>
     </div>
     <button id="restore-hud" data-act="hud" aria-label="計器を表示">${ico('EyeOff')}</button>
@@ -139,7 +140,14 @@ export class HUD {
       this.course.style.transform='translateX('+clamp(4*error,-edge,edge)+'px)'
     }
     display(get('heading'),pad(Math.round(angle)%360,3)+'°')
-    if(cam.passenger)display(get('seat'),CAMERAS[cam.view])
+    if(cam.passenger){
+      const seat=get('seat'),label=CAMERAS[cam.view]
+      if(seat.textContent!==label){
+        seat.textContent=label
+        const other=cam.view==='right'?CAMERAS.left:CAMERAS.right
+        seat.parentElement!.setAttribute('aria-label',label+'から'+other+'へ')
+      }
+    }
     this.el.classList.toggle('passenger',cam.passenger)
     this.el.classList.toggle('quiet',!active)
     this.el.classList.toggle('observer',cam.view==='cinema'||cam.view==='ground')

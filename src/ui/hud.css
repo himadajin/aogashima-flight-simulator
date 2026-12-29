@@ -70,7 +70,7 @@ kbd{font:530 11px/1.5 var(--font);color:inherit;letter-spacing:0;min-width:19px;
 #hud.passenger .readout,#hud.passenger .direction,#hud.passenger .touch,#hud.passenger #approach,#hud.passenger .command,
 #hud.observer .readout,#hud.observer .direction,#hud.observer #approach{display:none}
 #hud.passenger .seatbar{display:flex}
-.seatbar>span{padding-right:16px;font-size:13px}
+.seatbar #seat{font-size:13px}
 .seatbar button:last-child{color:var(--ice);border-left:1px solid var(--hair)}
 #hud.passenger.quiet,#hud.observer.quiet,body[data-hud=off] #hud{opacity:0}
 #hud.passenger.quiet button,#hud.observer.quiet button,body[data-hud=off] #hud button,body[data-hud=off] #hud [data-stick]{pointer-events:none}

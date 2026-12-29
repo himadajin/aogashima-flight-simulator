@@ -22,6 +22,8 @@ try{
   const check=async name=>{
     for(const [width,height] of sizes){
       await page.setViewportSize({width,height})
+      // The cabin controls intentionally hide after a few seconds.
+      if(name==='passenger')await page.touchscreen.tap(width/2,height/2)
       const report=await page.evaluate(async()=>{
         for(let i=0;i<4;i++)await new Promise(r=>requestAnimationFrame(r))
         const panel=document.querySelector('[data-panel]')
@@ -103,6 +105,10 @@ try{
   await tap('back')
   await tap('cameras')
   await check('cameras')
+  await tap('view-right')
+  await check('passenger')
+  await tap('view-chase')
+  await tap('cameras')
   await tap('view-pilot')
   await tap('photo')
   await check('photo')
