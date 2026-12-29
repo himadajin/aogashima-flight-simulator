@@ -1,3 +1,5 @@
+import {MaritimeTraffic} from '../world/vessels'
+import {Seascape} from '../scenery/traffic'
 import {nightLights} from '../scenery/windows'
 import {Rain} from './rain'
 import * as T from 'three'
@@ -36,6 +38,8 @@ export class World {
   readonly sunlight=new T.DirectionalLight()
   readonly ambient=new T.HemisphereLight(0xcdeaff,0x556e77)
   readonly obstacles=new ObstaclesGrid()
+  readonly traffic=new MaritimeTraffic(this.obstacles)
+  readonly ships=new Seascape(this.traffic)
   sites:Site[]=[]
   towns:Town[]=[]
   lamps?:T.Points
@@ -60,7 +64,9 @@ export class World {
     const b=new Land(terrain.hachi,this.atmo,this.sky,this.surfaces)
     this.islands={aoga:a,hachi:b}
     this.sea=new Sea(this.atmo,this.sky,a)
-    this.scene.add(a.mesh,b.mesh,this.sea.mesh,this.rain.mesh,this.sunlight,this.sunlight.target,this.ambient)
+    this.sea.mesh.material.uniforms.uFerry={value:this.traffic.ferry.wake}
+    this.sea.mesh.material.uniforms.uFishing={value:this.traffic.boat.wake}
+    this.scene.add(this.ships.group,a.mesh,b.mesh,this.sea.mesh,this.rain.mesh,this.sunlight,this.sunlight.target,this.ambient)
     this.resize()
   }
   async load(){
@@ -105,6 +111,7 @@ export class World {
     r.info.reset()
     cam.updateMatrixWorld()
     this.atmo.update(weather,cam.position,this.quality,body,rpm)
+    this.ships.update(weather,cam.position)
     this.environment.update(r,this.scene,weather)
     this.atmo.shadows.update(r,cam,this.terrain,weather,this.quality)
     this.sky.render(r,cam,this.quality)

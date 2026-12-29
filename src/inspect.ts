@@ -53,6 +53,7 @@ export function inspection(game:Game){
       heli.update(f,1,o.has('inside'))
       if(o.has('inside'))heli.furniture.update(f,w)
     }else heli.root.position.set(25000,25000,25000)
+    if(o.has('elapsed'))w.elapsed=Number(o.get('elapsed'))
     w.update(0,cam.position.x,cam.position.y,cam.position.z)
   }
 }

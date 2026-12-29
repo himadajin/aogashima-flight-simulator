@@ -11,6 +11,7 @@ void main(){
  vec2 flow=normalize(uWind+vec2(.0001,.0001));
  float wind=length(uWind);
  vec2 swell=mat2(.90,.436,-.436,.90)*flow;
+ // Also sampled by the airframe and marine traffic in sim/ocean.ts.
  float wave=sin(dot(p,flow)*.114-uTime*1.058)*.43
             +sin(dot(p,swell)*.213-uTime*1.445)*.248
             +sin(dot(p,vec2(-flow.y,flow.x))*.387-uTime*1.948)*.113;

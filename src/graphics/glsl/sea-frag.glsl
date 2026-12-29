@@ -2,7 +2,7 @@
 uniform sampler2D uCoast,uWaves,uMirror;
 uniform vec2 uFocal;
 uniform float uMirrorWeight;
-uniform vec4 uArea;
+uniform vec4 uArea,uFerry,uFishing;
 varying vec3 vWorld;
 varying float vHeight;
 
@@ -17,6 +17,42 @@ vec2 surface(vec2 p,float span,float velocity) {
  vec2 a=texture2D(uWaves,(p-travel)/span).rg-.5;
  vec2 b=texture2D(uWaves,(p-.63*travel+.17*p.yx)/span).ba-.5;
  return a+b*.72;
+}
+// In the moving vessel frame, the turbulent propeller stream and the
+// divergent bow waves spread and decay at different rates.
+float trail(vec4 ship,vec2 p,float k,float pix,vec2 slope,inout vec3 water){
+  vec2 d=(p-ship.xy)/k;
+  vec2 axis=ship.zw;
+  float a=-dot(d,axis);
+  float lateral=dot(d,vec2(-axis.y,axis.x));
+  lateral-=dot(uWind,vec2(-axis.y,axis.x))*max(0.,a)*.00673;
+  if(a< -40.||a>650.||abs(lateral)>max(19.,22.+a*.345))return 0.;
+  float back=max(.0,a+34.);
+  float fade=(1.-smoothstep(121.,628.,back))*smoothstep(.0,6.1,back);
+  float v=abs(lateral);
+  float sight=1.-smoothstep(.39,.69,length(uEye.xz-ship.xy)/max(1.,uRange));
+  vec2 bulk=vec2(lateral,back);
+  float grain=fbm(bulk*vec2(.138,.068)+vec2(.122,-1.33)*uTime);
+  float lace=n2(p*.47+slope*2.54-uWeatherOffset*.083);
+  float s=(grain-.49)*2.+(lace-.5)*.62;
+  float w=3.15+.028*back+pix*.35/k;
+  float foam=0.;
+  for(int i=0;i<3;i++){
+    float front=back-float(i)*17.;
+    float spread=(.318-float(i)*.041)*front;
+    float edge=abs(v-spread+s*min(7.,1.+.032*back));
+    float ripple=1.-smoothstep(.27,w,edge);
+    foam+=ripple*smoothstep(0.,6.,front)*(.946-.225*float(i));
+  }
+  float propeller=1.-smoothstep(.66,max(.85,4.1+a*.063+2.14*s+pix*.34),v);
+  propeller*=smoothstep(18.,38.,a)*(1.-smoothstep(118.,380.,a));
+  float bubble=smoothstep(.04,.86,grain*.77+lace*.47);
+  foam=fade*sight*(foam*(.16+.66*bubble)+propeller*(.56+.587*bubble));
+  float width=smoothstep(.0,17.,back)*(1.-smoothstep(54.,68.,back));
+  float mask=width*(1.-smoothstep(5.1,9.5,v));
+  water*=1.-mask*.634;
+  water+=vec3(.061,.195,.181)*sight*uDay*fade*propeller;
+  return foam;
 }
 void main(){
  #include <logdepthbuf_fragment>
@@ -112,6 +148,10 @@ void main(){
    foam+=whitecap*smoothstep(.29,.78,swell)*smoothstep(-.2,.55,vHeight+.27)*.83;
    foam+=wash*smoothstep(.24,.73,detail+.17*(ripple-.5))*(.43+.31*sin(r*.84-uTime*2.7));
  }
+ if(distance(uEye.xz,uFerry.xy)<9850. && distance(p,uFerry.xy)<674.)
+   foam+=trail(uFerry,p,1.,pix,normal,water);
+ if(distance(uEye.xz,uFishing.xy)<4380. && distance(p,uFishing.xy)<164.)
+   foam+=trail(uFishing,p,.208,pix,normal,water);
  vec3 aerated=mix(vec3(.549,.682,.741),vec3(.935,.976,1.),light);
  water=mix(water,aerated*(.14+.843*uDay),sat(foam));
  float shadow=length(p-uRotor.xz+uSun.xz*uRotor.y/max(.22,uSun.y));

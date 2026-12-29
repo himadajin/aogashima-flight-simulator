@@ -55,7 +55,7 @@ export class Game {
   constructor(readonly world:World,ui:HTMLElement,target:number){
     this.budget=new FrameBudget(target)
     this.f=new Flight(world.terrain)
-    this.f.obstacles=world.obstacles
+    this.f.obstacles=world.traffic
     this.rig=new CameraRig(world.camera)
     this.heli=new Aircraft(world.atmo)
     this.glass=new WetGlass(world.atmo)

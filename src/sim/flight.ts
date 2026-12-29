@@ -1,3 +1,4 @@
+import {waterline} from './ocean'
 import { Euler, Quaternion, Vector3 } from 'three'
 import { AW139, type Airframe } from './airframe'
 import {clamp, damp, DEG, lerp, PI2, smoothstep, wrapAngle, type Weather} from './weather'
@@ -47,6 +48,7 @@ export interface FlightEvent {
   strength:number
 }
 export interface Obstacles {
+  advance?(weather:Weather):void
   hits(x:number,y:number,z:number,radius:number):boolean
   disc(center:Vector3,axis:Vector3,radius:number):boolean
 }
@@ -262,7 +264,7 @@ export class Flight {
     this.commands(input,dt)
     this.tiltRotor()
     this.applyForces(dt)
-    this.contact(dt)
+    this.contact(dt,w)
     if(this.failed)return
     this.integrate(dt)
     this.readAttitude()
@@ -444,10 +446,9 @@ export class Flight {
     if(this.engine)this.fuel=Math.max(80,this.fuel-(.029+.066*this.torque)*dt)
   }
 
-  private contact(dt:number){
+  private contact(dt:number,w:Weather){
     const p=this.position
-    if(this.agl<1.1&&this.surface.height(p.x,p.z)<=0)this.fail('water')
-    if(this.agl<this.frame.belly)this.fail('hull')
+    if(this.agl<this.frame.belly&&this.surface.height(p.x,p.z)>0)return this.fail('hull')
     if(this.agl>125){
       this.prevContacts=0
       this.compression.fill(0)
@@ -500,14 +501,15 @@ export class Flight {
       this.airForce.z-=clamp(this.airForce.z+this.mass*this.velocity.z*28,-limit,limit)
       this.moment.y-=clamp(this.moment.y+this.inertia.y*this.omega.y*25,-limit,limit)
     }
-    this.checkAirframe()
+    this.obstacles?.advance?.(w)
+    this.checkAirframe(w)
   }
 
   private tiltRotor(){
     this.rotorTilt.setFromEuler(this.tiltAngles.set(-.023-this.inputs.forward*.04,0,-this.inputs.right*.055))
   }
 
-  private checkAirframe(){
+  private checkAirframe(w:Weather){
     const p=this.position,q=this.quaternion,m=this.frame
     const hub=this.hub.copy(m.rotorHub).applyQuaternion(q).add(p)
     const mainAxis=this.axis.copy(UP).applyQuaternion(this.rotorTilt).applyQuaternion(q)
@@ -519,7 +521,12 @@ export class Flight {
     for(const [x,y,z,r] of m.shell){
       const s=this.tmp.set(x,y,z).applyQuaternion(q).add(p)
       if(this.obstacles?.hits(s.x,s.y,s.z,r))return this.fail('obstacle')
-      if(near&&s.y-r<this.surface.height(s.x,s.z))return this.fail('hull')
+      if(near){
+        const ground=this.surface.height(s.x,s.z)
+        if(ground<=0){
+          if(s.y-r<3&&s.y-r<waterline(w,s.x,s.z,p,this.rotorRPM))return this.fail('water')
+        }else if(s.y-r<ground)return this.fail('hull')
+      }
     }
     if(!near)return
     // The ground is a height field, independent of the obstacle grid.
@@ -530,7 +537,8 @@ export class Flight {
       const x=Math.sin(a)*radius,z=Math.cos(a)*radius
       const tip=i<36?this.tmp.set(x,0,z).applyQuaternion(this.rotorTilt).add(m.rotorHub):this.tmp.set(0,x,z).add(m.tail)
       tip.applyQuaternion(q).add(p)
-      if(tip.y<Math.max(0,this.surface.height(tip.x,tip.z)))return this.fail('rotor')
+      const ground=this.surface.height(tip.x,tip.z)
+      if(ground>0?tip.y<ground:tip.y<3&&tip.y<waterline(w,tip.x,tip.z,p,this.rotorRPM))return this.fail('rotor')
     }
   }
   private integrate(dt:number){
