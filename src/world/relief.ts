@@ -15,7 +15,8 @@ export class Relief {
   readonly radius:number
   constructor(readonly spec:GridSpec){
     this.spacing=spec.step/4
-    this.radius=spec.id==='aoga'?144:272
+    // Stay within half a tile so every visible sample fits the four active layers.
+    this.radius=spec.id==='aoga'?144:368
     this.samples=TILE_SIZE/this.spacing+1
   }
   set(id:number,bytes:Uint8Array){

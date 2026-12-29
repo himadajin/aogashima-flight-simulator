@@ -24,6 +24,12 @@ export class Shadows {
   private readonly last=new T.Vector3(0,-9999,0)
   private readonly updated=new Set<T.Material>()
   private size=0
+  private revision=-1
+  private readonly prepare:((center:T.Vector3)=>void)[]=[]
+  addCaster(mesh:T.Mesh,refresh:(center:T.Vector3)=>void){
+    this.stage.add(mesh)
+    this.prepare.push(refresh)
+  }
   invalidate(){
     this.size=0
     this.last.set(0,-9999,0)
@@ -97,7 +103,10 @@ export class Shadows {
     this.pos.y=0
     this.pos.normalize().multiplyScalar(Math.min(94,52+above*.21)).add(p)
     this.pos.y=Math.max(0,terrain.height(this.pos.x,this.pos.z))
-    if(this.pos.distanceToSquared(this.last)<28*28&&w.sun.distanceToSquared(this.sun)<.000048)return
+    const revision=terrain.aoga.relief.revision+terrain.hachi.relief.revision
+    if(this.pos.distanceToSquared(this.last)<28*28&&w.sun.distanceToSquared(this.sun)<.000048&&revision===this.revision)return
+    this.revision=revision
+    for(const prepare of this.prepare)prepare(this.pos)
     this.last.copy(this.pos)
     this.sun.copy(w.sun)
     this.camera.position.copy(w.sun).multiplyScalar(600).add(this.pos)

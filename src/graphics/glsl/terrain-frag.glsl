@@ -138,6 +138,22 @@ void main(){
     albedo=mix(albedo,albedo*(1.+relief)+mulch*.115,lawn*close);
     n=normalize(n+vec3(finer.g-.21,0.,ground.g-.25)*lawn*nearWeight*.65);
  }
+ // Wind-scoured Hachijo ridges. Broad bands follow the terrain, while fine
+ // tussocks vary within a six-metre canopy cell and fade before they alias.
+ if(uStep>4.&&vWorld.y>430.&&d<2700.){
+   float scrub=smoothstep(430.,620.,vWorld.y)*(1.-smoothstep(.10,.285,biome.r));
+   scrub*=smoothstep(.0,.015,biome.r)*(1.-cliff)*(1.-nearStreet)*(1.-smoothstep(1550.,2700.,d));
+   vec2 verge=mat2(.84,.543,-.543,.84)*p;
+   float reed=fbm(verge*vec2(.018,.0064)+macro*.167);
+   float bunch=fbm(verge*vec2(.155,.058)+vec2(macro,reed)*.51);
+   float stems=texture2D(uTurf,verge*vec2(.071,.037)).g;
+   float grain=(n2(verge*vec2(.853,.465)+bunch)-.5)*(1.-smoothstep(250.,760.,d));
+   float gold=smoothstep(.287,.748,.56*reed+.23*macro+.21*bunch);
+   vec3 meadow=mix(vec3(.82,.889,.756),vec3(1.26,1.14,.91),gold);
+   float mass=(bunch-.5)*.58+(macro-.5)*.287+(stems-.236)*1.26+grain*.47;
+   albedo*=mix(vec3(1.),meadow*(1.+mass),scrub*.73);
+   n=normalize(n+scrub*vec3(bunch-.5+grain*.8,0.,stems-.236)*.28);
+ }
  if (road>.01) {
     float factor=1.-smoothstep(200.,1300.,d);
     mat2 rot=mat2(.823,.568,-.568,.823);

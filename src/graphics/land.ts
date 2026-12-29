@@ -185,7 +185,7 @@ export class Land {
       if(q.children.length&&d<q.side*(1.05+quality*2.65)){
         for(const sub of q.children)visit(sub)
       }else if(q.side===N*s.step&&this.field.relief.data.size&&d<this.field.relief.radius+1){
-        const pieces=d<(s.step===2?64:144)?4:2,step=q.side/pieces
+        const pieces=d<(s.step===2?64:144+quality*90)?4:2,step=q.side/pieces
         for(let j=0;j<pieces;j++)for(let i=0;i<pieces;i++){
           const x=q.x+i*step,z=q.z+j*step
           box.min.x=x;box.min.z=z

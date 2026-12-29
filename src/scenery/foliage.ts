@@ -33,7 +33,11 @@ const vertex=common+`
     float width=(id<3.5?.81+s*.43:1.16+s*.56)*h;
     if(id==2.)width*=.71;
     if(id==7.)h*=1.43;
-    vec3 front=normalize(eye);
+    #ifdef CROWN_SHADOW
+      vec3 front=normalize(uSun);
+    #else
+      vec3 front=normalize(eye);
+    #endif
     vec3 right=normalize(vec3(front.z+.0001,0.,-front.x));
     // Incline the crown towards the camera when seen from the air.
     float overhead=smoothstep(.31,.95,front.y);
@@ -59,8 +63,12 @@ const vertex=common+`
     float variant=clamp(stand*1.32+.35*s-.34,0.,1.);
     vTint=mix(vec3(.573,.703,.799),vec3(1.054,1.009,.798),variant);
     vTint*=.878+.165*fract(s*7.37);
-    gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*p,1.);
-    #include <logdepthbuf_vertex>
+    #ifdef CROWN_SHADOW
+      gl_Position=projectionMatrix*viewMatrix*vec4(vPosition,1.);
+    #else
+      gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*p,1.);
+      #include <logdepthbuf_vertex>
+    #endif
   }`
 const fragment=common+shade+clouds+`
   #include <logdepthbuf_pars_fragment>
@@ -79,19 +87,30 @@ const fragment=common+shade+clouds+`
     float d=length(dir);
     dir/=d;
     float shade=max(.0,dot(normalize(vNorm),uSun));
-    float sun=sunPatch(vPosition)*siteShadow(vPosition)*(.21+shade*.76)*(1.-overcast()*.79);
-    float ambient=mix(.39,1.,smoothstep(.10,.89,vMix.z));
+    // Diffuse light still reaches the underside of the crown through nearby leaves.
+    float leafLight=mix(.32,1.,siteShadow(vPosition));
+    float sun=sunPatch(vPosition)*leafLight*(.21+shade*.76)*(1.-overcast()*.79);
+    float ambient=mix(.50,1.,smoothstep(.10,.89,vMix.z));
     float shadow=1.-smoothstep(.1,.6,vMix.z);
     sun*=1.-.63*shadow;
     vec3 albedo=leaf.rgb*mix(vec3(.844,.942,.84),vec3(1.01,1.072,.85),vMix.x);
     albedo=mix(albedo,vec3(.159,.26,.141),.33*(1.-vMix.y));
-    albedo*=mix(vTint,vec3(.527,.606,.581),vMix.w);
-    albedo*=1.-vMix.w*(1.-smoothstep(.25,.78,vMix.z))*.471;
+    albedo*=mix(vTint,vec3(.839,.919,.742),vMix.w);
+    albedo*=1.-vMix.w*(1.-smoothstep(.25,.78,vMix.z))*.23;
     vec3 col=albedo*(vec3(.537,.645,.781)*mix(ambient,.9,vMix.w)+sunRGB()*sun)*mix(.063,1.,max(uDay,uLow*.71));
-    col=mix(col,vec3(.18,.252,.144)*mix(.082,1.,uDay),.56*(1.-vMix.y));
+    vec3 distant=mix(vec3(.18,.252,.144),vec3(.294,.342,.203),vMix.w);
+    col=mix(col,distant*mix(.082,1.,uDay),(.56+.36*vMix.w)*(1.-vMix.y));
     if(d<450.)col+=albedo*(airfieldLight(vPosition)+aircraftLight(vPosition))*(.29+.78*uNight);
     col=haze(col,dir,d,vPosition.y);
     gl_FragColor=vec4(applyClouds(col,dir,d),1.);
+  }`
+
+const shadowFragment=`
+  varying vec2 vUV;
+  uniform sampler2D uCanopy;
+  void main(){
+    if(texture2D(uCanopy,vUV).a<.54)discard;
+    gl_FragColor=vec4(1.);
   }`
 
 const CHUNK=120,STRIDE=6
@@ -109,23 +128,69 @@ class Grove {
   private age=0
   private revision=-1
   private step:number
-  constructor(w:World,readonly info:Cover,atlas:T.Texture,private near:boolean){
-    const count=near?52000:160000
+  private geometry(count:number){
     const plane=new T.PlaneGeometry(1,1)
     const g=new T.InstancedBufferGeometry()
     g.setIndex(plane.getIndex())
     g.setAttribute('position',plane.getAttribute('position'))
     g.setAttribute('uv',plane.getAttribute('uv'))
-    this.attr=new T.InstancedInterleavedBuffer(new Float32Array(count*STRIDE),STRIDE)
-    this.attr.setUsage(T.DynamicDrawUsage)
-    g.setAttribute('root',new T.InterleavedBufferAttribute(this.attr,4,0))
-    g.setAttribute('shape',new T.InterleavedBufferAttribute(this.attr,1,4))
-    g.setAttribute('relief',new T.InterleavedBufferAttribute(this.attr,1,5))
+    const attr=new T.InstancedInterleavedBuffer(new Float32Array(count*STRIDE),STRIDE)
+    attr.setUsage(T.DynamicDrawUsage)
+    g.setAttribute('root',new T.InterleavedBufferAttribute(attr,4,0))
+    g.setAttribute('shape',new T.InterleavedBufferAttribute(attr,1,4))
+    g.setAttribute('relief',new T.InterleavedBufferAttribute(attr,1,5))
+    return {g,attr}
+  }
+  constructor(w:World,readonly info:Cover,atlas:T.Texture,private near:boolean){
+    const {g,attr}=this.geometry(near?52000:160000)
+    this.attr=attr
     this.step=near?24:CHUNK
     const mat=new T.ShaderMaterial({uniforms:{...w.atmo.uniforms,...w.sky.uniforms,uCanopy:{value:atlas},uRadius:this.range,uReliefRadius:{value:info.field.relief.radius}},vertexShader:vertex,fragmentShader:fragment})
     this.mesh=new T.Mesh(g,mat)
     this.mesh.frustumCulled=false
     this.mesh.renderOrder=4
+    if(!near)this.cast(w,mat.uniforms)
+  }
+  private updateRelief(block:Tile){
+    const surface=this.info.field
+    if(block.revision===surface.relief.revision)return
+    const source=block.data
+    for(let i=0;i<source.length;i+=STRIDE)source[i+5]=surface.relief.at(source[i],source[i+2])
+    block.revision=surface.relief.revision
+  }
+
+  // Re-project the same crowns from the sun. Include off-screen trees that
+  // can shade the visible slope. Refresh the list only with the shadow map.
+  private cast(w:World,uniforms:T.ShaderMaterial['uniforms']){
+    const {g,attr}=this.geometry(40000)
+    const mesh=new T.Mesh(g,new T.ShaderMaterial({
+      vertexShader:vertex,fragmentShader:shadowFragment,uniforms,
+      defines:{CROWN_SHADOW:1},colorWrite:false,side:T.DoubleSide
+    }))
+    mesh.frustumCulled=false
+    w.atmo.shadows.addCaster(mesh,center=>{
+      let size=0
+      const nearby:Tile[]=[]
+      if(this.range.value)for(const block of this.cache.values()){
+        const {data,volume}=block
+        if(block.time!==this.age||!data.length||center.distanceToSquared(volume.center)>(340+volume.radius)**2)continue
+        nearby.push(block)
+      }
+      nearby.sort((a,b)=>center.distanceToSquared(a.volume.center)-center.distanceToSquared(b.volume.center))
+      for(const block of nearby){
+        const data=block.data
+        if(size+data.length>attr.array.length)break
+        this.updateRelief(block)
+        attr.array.set(data,size)
+        size+=data.length
+      }
+      mesh.visible=size>0
+      if(!mesh.visible)return
+      attr.clearUpdateRanges()
+      attr.addUpdateRange(0,size)
+      attr.needsUpdate=true
+      g.instanceCount=size/STRIDE
+    })
   }
   private build(i:number,j:number):Tile{
     const {field}=this.info
@@ -242,10 +307,7 @@ class Grove {
       if(offset+source.length>dest.length)break
       // Evaluate the same height correction as the land shader. Keeping
       // base and delta separate lets roots follow the fade back to coarse LOD.
-      if(revision!==block.revision&&p.distanceTo(block.volume.center)<reliefRadius+20+block.volume.radius){
-        for(let i=0;i<source.length;i+=STRIDE)source[i+5]=surface.relief.at(source[i],source[i+2])
-        block.revision=revision
-      }
+      if(p.distanceTo(block.volume.center)<reliefRadius+20+block.volume.radius)this.updateRelief(block)
       dest.set(source,offset);offset+=source.length
     }
     this.attr.clearUpdateRanges()
