@@ -1,5 +1,6 @@
 """Build a compact vegetation height field and road mask from the survey.
-Aogashima uses classified lidar returns. Hachijo uses an orthophoto-based estimate.
+Aogashima uses classified lidar returns. Hachijo uses an orthophoto-based estimate
+plus surveyed crown heights on the two high ridges.
 Run after bake.py. Raw point clouds never enter the public build.
 """
 import argparse
@@ -17,6 +18,7 @@ from shapely import Polygon
 
 from bake import REGIONS,REPORT,OUT,compress
 from fetch import CACHE
+from uplands import blend as upland_cover
 
 RESOLUTION={'aoga':2,'hachi':6}
 
@@ -101,7 +103,7 @@ def export(reg):
         canopy=ndi.gaussian_filter(green.astype(np.float32),1.13)
         darkness=ndi.gaussian_filter(np.clip((157-g)/91,0,1),.75)
         estimated=np.where(green,.5+np.clip(canopy*1.53-.67,0,1)*(2.1+9.4*darkness),0)
-        estimated=np.where(ground>620,np.minimum(estimated,2.1),estimated)
+        estimated=upland_cover(estimated,green,ground,slope,step)
     x=reg.x+(np.arange(cols,dtype=np.float32)+.5)*step
     z=reg.z+(np.arange(rows,dtype=np.float32)[:,None]+.5)*step
     if reg.name=='aoga':
@@ -116,6 +118,9 @@ def export(reg):
         harbor=rasterize([docks],(rows,cols),transform=transform,dtype='uint8')
         estimated[harbor.astype(bool)]=0
     else:
+        # Remove the summit masts and their maintenance pads from the canopy.
+        towers=((x-4796.62)**2+(z+70465.25)**2<11**2)|((x-4820.86)**2+(z+70492.76)**2<7**2)
+        estimated[towers]=0
         angle=np.deg2rad(-20.48)
         u=(x-2110)*np.cos(angle)+(z+73075)*np.sin(angle)
         v=-(x-2110)*np.sin(angle)+(z+73075)*np.cos(angle)

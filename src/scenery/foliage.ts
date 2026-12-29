@@ -133,6 +133,7 @@ class Grove {
     const size=this.near?39:field.spec.id==='aoga'?31:21
     const space=d/size
     const rng=random(32129*i+974651*j+43381)
+    const patches=!this.near&&field.spec.id==='hachi'?random(17471*i-59871*j+25127):null
     const points:number[]=[]
     let low=Infinity,high=-Infinity
     for(let n=0;n<size;n++)for(let m=0;m<size;m++){
@@ -172,6 +173,25 @@ class Grove {
       low=Math.min(low,y)
       high=Math.max(high,y+h)
       points.push(x,y,z,h,shape,0)
+      // Multiple overlapping crowns fill a measured patch of short scrub.
+      // Sample every new root independently to keep trails and bare rock clear.
+      if(patches&&y>350&&h<5.4){
+        const density=T.MathUtils.smoothstep(y,350,545)*(1-T.MathUtils.smoothstep(h,2.3,5.4))
+        const count=Math.floor((2+patches()*4.25)*density)
+        const bearing=patches()*2*Math.PI
+        for(let k=0;k<count;k++){
+          const a=bearing+2.4*k
+          const span=.67+patches()*2.84
+          const px=x+Math.sin(a)*span,pz=z+Math.cos(a)*span
+          const bush=this.info.at(px,pz)
+          if(bush<3||bush>15)continue
+          const ph=Math.min(bush/3,h)*(.61+.53*patches())
+          const root=field.baseAt(px,pz)
+          low=Math.min(low,root)
+          high=Math.max(high,root+ph)
+          points.push(px,root,pz,ph,4+patches()*2,0)
+        }
+      }
     }
     const center=new T.Vector3(x0+d/2,(low+high)/2,z0+d/2)
     return {time:this.age,revision:-1,data:points.length?new Float32Array(points):empty,
