@@ -235,10 +235,14 @@ export class CameraRig {
 const localRotation=new Quaternion()
 
 /** A slow tracking shot over the south caldera for the departure screen. */
-export function showcase(camera:PerspectiveCamera,flight:Flight,seconds:number,reducedMotion:boolean){
+export function showcase(camera:PerspectiveCamera,flight:Flight,seconds:number,reducedMotion:boolean,
+  viewportHeight=globalThis.innerHeight??900){
   const age=reducedMotion?0:seconds
   const narrow=1-smoothstep(camera.aspect,.67,1.57)
   const wide=smoothstep(camera.aspect,1.73,2.65)
+  // Browser bars take a larger fraction of the landscape on a phone. Keep
+  // the fuselage between the top controls and the departure strip.
+  const short=smoothstep(camera.aspect,1.2,1.82)*(1-smoothstep(viewportHeight,233,446))
   const drift=Math.sin(age*.109)
   const heading=(-90+drift*3.)*DEG
   const position=flight.position
@@ -246,12 +250,12 @@ export function showcase(camera:PerspectiveCamera,flight:Flight,seconds:number,r
   flight.quaternion.setFromEuler(YXZ.set(-.073+.008*Math.sin(age*.71),-heading,-.045+.013*Math.sin(age*.5)))
   flight.lastQuaternion.copy(flight.quaternion)
   flight.lastPosition.copy(position)
-  const d=1+narrow*.46-wide*.11
+  const d=1+narrow*.46-wide*.11+short*(.53+wide*.37)
   camera.position.set((-13.9-drift*.51)*d,(2.54+.41*drift)*d,(-11.75+.12*drift)*d)
     .applyAxisAngle(axis,-heading).add(position)
   camera.lookAt(center.set(0,.21+.14*Math.sin(age*.45),1.24).applyAxisAngle(axis,-heading).add(position))
   camera.rotateY(lerp(.17+.03*wide,.027,narrow))
-  camera.rotateX(lerp(-.031,-.066,narrow))
+  camera.rotateX(lerp(-.031,-.066,narrow)-short*.047)
   camera.near=.16
   camera.fov=lerp(39,57,narrow)-wide*6
   camera.updateProjectionMatrix()

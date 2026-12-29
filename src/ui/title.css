@@ -92,7 +92,11 @@
  .route-title .crest{display:none}
  .route-title span{gap:6px}
  .route-title i{min-width:18px}
- .wordmark{font-size:min(10.8vw,7.35vh);left:50%;top:20%;transform:translate(-50%,-50%)}
+ .wordmark{
+   font-size:min(10.8vw,6.7vh);left:50%;transform:translate(-50%,-50%);
+   /* Clear the safe area, the 48px toolbar and half the title lockup. */
+   top:max(20%,calc(var(--top) + 55px + 1.16em))
+ }
  .wordmark p{margin-top:.39em}
  .title-fade{background:linear-gradient(180deg,#062848a8,#0922384d 22%,transparent 45%,transparent 51%,#061c2fab 70%,#061728fa)}
  .ticket{grid-template-columns:1.55fr 1fr 1fr 1fr;row-gap:2.2vh;padding:2vh 0 0;border-bottom:0}

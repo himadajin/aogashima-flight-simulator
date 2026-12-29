@@ -3,13 +3,32 @@ import assert from 'node:assert/strict'
 import {Object3D, PerspectiveCamera, Vector3} from 'three'
 import {Weather} from '../src/sim/weather'
 import {Flight, NEUTRAL, STEP} from '../src/sim/flight'
-import {CAMERAS, CameraRig, type View} from '../src/player/camera'
+import {CAMERAS, CameraRig, showcase, type View} from '../src/player/camera'
 import {PassengerApproach} from '../src/player/passenger'
 import {mixStick} from '../src/player/controls'
 import {CALDERA} from '../src/world/terrain'
 import {terrainFixture} from './fixtures'
 
 const terrain=terrainFixture()
+test('departure shot stays clear of the toolbar icons and start strip in short landscape viewports',()=>{
+  const f=new Flight(terrain)
+  const tips=[new Vector3(0,-.82,-4.41),new Vector3(0,-1.13,-3.56),
+    f.frame.tail.clone().add(new Vector3(0,f.frame.tailRadius,0))]
+  const projected=new Vector3()
+  for(const [width,height,extra] of [[568,256,0],[667,294,0],[780,295,12],[844,320,12],[932,367,12],[844,390,12]]){
+    const camera=new PerspectiveCamera(45,width/height,.1,140000)
+    for(let t=0;t<90;t+=.5){
+      showcase(camera,f,t,false,height)
+      camera.updateMatrixWorld()
+      for(const tip of tips){
+        projected.copy(tip).applyQuaternion(f.quaternion).add(f.position).project(camera)
+        const y=(1-projected.y)*height/2
+        assert.ok(y>41&&y<height-118-extra,`${width}×${height}, ${t}s: y=${y}`)
+      }
+    }
+  }
+})
+
 test('seat changes do not change the helicopter course and the right window faces Maruyama on tour',()=>{
   const f=new Flight(terrain)
   f.reset('orbit')
