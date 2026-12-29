@@ -56,6 +56,10 @@ h1,h2,h3,p{margin:0}
 .load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:radial-gradient(ellipse at 50% 70%,#153c57,#061625);letter-spacing:.12em}
 .load .crest{width:84px}
 .load span{font-size:12px;opacity:.8;max-width:80vw}
+.load-progress{appearance:none;border:0;width:188px;height:2px;background:#b9dfff42;color:var(--gold)}
+.load-progress::-webkit-progress-bar{background:transparent}
+.load-progress::-webkit-progress-value{background:var(--gold);transition:width .16s}
+.load-progress::-moz-progress-bar{background:var(--gold)}
 .bar{width:188px;height:1px;background:#b9dfff42;overflow:hidden}
 .bar:before{content:"";display:block;width:42%;height:100%;background:var(--gold);animation:loading 1.4s ease-in-out infinite}
 @keyframes loading{from{transform:translateX(-101%)}to{transform:translateX(244%)}}

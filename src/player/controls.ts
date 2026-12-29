@@ -16,6 +16,14 @@ const padMap:Record<string,string>={
   a:'hover',b:'gear',x:'cruise',y:'cycle',view:'hud',menu:'back',l3:'route',r3:'center',
   up:'cameras',left:'assist',right:'photo',down:'lights',
 }
+// A paused photo must never change the machine, its course or the active seat.
+const photoKeys:Record<string,string>={
+  Escape:'back',KeyP:'photo',KeyG:'grid',KeyT:'time',KeyY:'weather',Space:'capture',
+  BracketLeft:'zoom-out',BracketRight:'zoom-in',
+}
+const photoPad:Record<string,string>={
+  a:'capture',b:'photo',menu:'photo',x:'grid',y:'time',up:'weather',left:'zoom-out',right:'zoom-in',
+}
 export type Device='touch'|'keys'|'pad'
 const deadZone=(v=0)=>Math.sign(v)*Math.pow(clamp((Math.abs(v)-.125)/.875,0,1),1.42)
 export function mixStick(key:number,axis:number,finger:number){
@@ -25,6 +33,7 @@ export function mixStick(key:number,axis:number,finger:number){
 interface Actions {
   invoke(name:string):void
   active():boolean
+  photo():boolean
   wake():void
   suspend():void
   unlock():void
@@ -40,6 +49,7 @@ export class Controls {
   private padButtons=new Set<number>()
   private device?:Device
   private gamepadIndex=-1
+  private padBlocked=false
 
   constructor(private camera:CameraRig,private actions:Actions) {
     this.use(matchMedia('(any-pointer: coarse)').matches?'touch':'keys')
@@ -89,6 +99,7 @@ export class Controls {
     this.actions.wake()
     if(!e.repeat)this.actions.unlock()
     if(!this.actions.active()){
+      if(e.repeat&&(code==='Escape'||code==='Enter')){e.preventDefault();return}
       if(code==='Escape'){this.actions.invoke('back');e.preventDefault()}
       else if(code==='Enter'&&!field&&!(e.target instanceof HTMLButtonElement)){
         this.actions.invoke('accept');e.preventDefault()
@@ -98,11 +109,12 @@ export class Controls {
       return
     }
     if(code==='Space'&&e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible'))return
+    const keys=this.actions.photo()?photoKeys:shortcuts
     if(axes.includes(code)){
       this.keys.add(code)
       e.preventDefault()
-    }else if(shortcuts[code]){
-      if(!e.repeat)this.actions.invoke(shortcuts[code])
+    }else if(keys[code]){
+      if(!e.repeat)this.actions.invoke(keys[code])
       e.preventDefault()
     }
   }
@@ -198,7 +210,8 @@ export class Controls {
     this.gamepadIndex=pad.index
     this.actions.wake()
     if(this.actions.active()){
-      if(padMap[key])this.actions.invoke(padMap[key])
+      const mapping=this.actions.photo()?photoPad:padMap
+      if(mapping[key])this.actions.invoke(mapping[key])
     }else if(key==='a'){
       const current=document.activeElement
       if(current instanceof HTMLButtonElement||current instanceof HTMLAnchorElement)current.click()
@@ -208,7 +221,13 @@ export class Controls {
   }
 
   poll(dt:number){
-    const pad=navigator.getGamepads?.()?.find(g=>g?.connected&&g.mapping==='standard')
+    let pad:Gamepad|null|undefined
+    // A host policy can deny Gamepad access in embedded browsers. Continue
+    // receiving pointer and keyboard input without repeatedly throwing.
+    if(!this.padBlocked){
+      try{pad=navigator.getGamepads?.()?.find(g=>g?.connected&&g.mapping==='standard')}
+      catch{this.padBlocked=true}
+    }
     pad?.buttons.forEach((b,i)=>{
       if(b.pressed&&!this.padButtons.has(i))this.gamepad(pad,traditional[i])
       if(b.pressed)this.padButtons.add(i)

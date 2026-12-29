@@ -2,7 +2,7 @@ import {chartPosition,insets} from './chart'
 import {CAMERAS,type View} from '../player/camera'
 import {GRAPHICS,ASSIST,type Preferences} from '../player/options'
 import {STARTS,TOUR,type ControlMode, type Flight, type Start} from '../sim/flight'
-import {DEG,localTime,pad,skies,type Conditions,type Sky} from '../sim/weather'
+import {DEG,degrees,localTime,pad,skies,type Conditions,type Sky} from '../sim/weather'
 import {ico,iconButton,skyIcon,type Icon} from './symbols'
 import {distance,MODES} from './hud'
 
@@ -38,7 +38,7 @@ const tour=Array.from({length:65},(_,i)=>{
   const a=Math.PI*i/32
   return chartPosition(TOUR.x+TOUR.radius*Math.sin(a),TOUR.z-TOUR.radius*Math.cos(a)).map(n=>n.toFixed(1)).join(',')
 }).join(' ')
-const yPoints:Record<Start,number>={hachi:32,return:90,ocean:148,approach:206,aoga:264,orbit:322}
+const yPoints:Record<Start,number>={hachi:31,return:92.5,ocean:154,approach:216,aoga:277.5,orbit:339}
 const subtitles:Record<Start,string>={hachi:'青ヶ島まで 71.9 km',return:'八丈島まで 12.5 km',ocean:'巡航保持',approach:'北岸まで約 1 km',aoga:'八丈島まで 71.9 km',orbit:'右窓に青ヶ島'}
 function chart(f:Flight,spot:Start,live:boolean){
   const order=Object.keys(yPoints) as Start[]
@@ -60,10 +60,10 @@ function chart(f:Flight,spot:Start,live:boolean){
       }).join('')}
       ${live?currentPos:''}
     </svg>
-    ${order.filter(id=>!live||id==='hachi'||id==='aoga').map(id=>`<button class="spot" style="top:${100*yPoints[id]/370}%"
+    ${order.filter(id=>!live||id==='hachi'||id==='aoga').map(id=>`<button class="spot" style="--place-y:${100*yPoints[id]/370}%"
       data-act="${live?'destination':'start'}-${id}" aria-pressed="${live?f.destination===id:spot===id}">
       <b>${STARTS[id].label}</b><span>${live?(f.destination===id?'目的地':'目的地にする'):subtitles[id]}</span></button>`).join('')}
-    ${live?`<div class="map-distance"><b>${distance(f.range)}</b><span>${f.goal.name}</span></div>`:''}
+    ${live?`<div class="map-distance"><b>${distance(f.range)}</b><span>${pad(Math.round(degrees(f.bearing))%360,3)}°</span></div>`:''}
   </div>`
 }
 function windDial(w:Conditions){
@@ -80,24 +80,24 @@ function windDial(w:Conditions){
 const times=[['夜明け',5.2],['朝',8],['昼',12],['夕暮れ',18.45],['夜',22]] as const
 export function solarPosition(hour:number){
   const x=18+hour*12,y=81+Math.cos(hour*DEG*15)*56
-  return `translate(${x} ${y})`
+  return `left:${x/324*100}%;top:${y/153*100}%`
 }
 function sundial(w:Conditions){
   const arc=Array.from({length:97},(_,i)=>[18+i*3,81+Math.cos(i/4*15*DEG)*56].join(',')).join(' ')
   return `<div class="day-arc">
     <strong id="hour-value">${localTime(w.hour)}</strong>
-    <svg viewBox="0 0 324 153" aria-hidden="true"><defs><linearGradient id="dawn"><stop stop-color="#91b8e4"/>
+    <div class="sun-track" aria-hidden="true"><svg viewBox="0 0 324 153" preserveAspectRatio="none"><defs><linearGradient id="dawn"><stop stop-color="#91b8e4"/>
       <stop offset=".26" stop-color="#ffb969"/><stop offset=".5" stop-color="#fff9dc"/><stop offset=".74" stop-color="#ffb969"/>
       <stop offset="1" stop-color="#91b8e4"/></linearGradient></defs>
       <path d="M8 81h308" stroke="#ffffff5c" stroke-dasharray="2 4"/>
-      <polyline points="${arc}" stroke="url(#dawn)" stroke-width="1.7" fill="none"/>
-      <g font-size="10" text-anchor="middle" fill="currentColor"><text x="18" y="100">00</text><text x="90" y="100">06</text>
-        <text x="162" y="100">12</text><text x="234" y="100">18</text><text x="306" y="100">24</text></g>
-      <g id="sun-handle" transform="${solarPosition(w.hour)}"><circle r="15" fill="#ffc27a33"/><circle r="7" fill="#ffc27a"/></g>
+      <polyline points="${arc}" stroke="url(#dawn)" stroke-width="1.7" vector-effect="non-scaling-stroke" fill="none"/>
     </svg>
+      ${['00','06','12','18','24'].map((t,i)=>`<small style="left:${(18+i*72)/324*100}%">${t}</small>`).join('')}
+      <i id="sun-handle" style="${solarPosition(w.hour)}"></i>
+    </div>
     <input type="range" data-input="hour" aria-label="時刻" min="0" max="1439" step="1" value="${Math.round(w.hour*60)}"/>
     ${options('sethour',Object.fromEntries(times.map(([name],i)=>[i,name])),times.findIndex(([,h])=>Math.abs(h-w.hour)<.02))}
-    <h3>時間の進み方</h3>${options('rate',{'0':'停止','1':'等倍','10':'10×','60':'60×','360':'360×'},w.rate)}
+    <h3>時間倍率</h3>${options('rate',{'0':'停止','1':'等倍','10':'10×','60':'60×','360':'360×'},w.rate)}
   </div>`
 }
 function conditions(w:Conditions){
@@ -122,7 +122,7 @@ function cabins(view:View) {
         <path d="M135 87H95M205 87H245M132 139L102 153H58M208 139L238 153H282M170 8V47" fill="none"/>
       </g>
     </svg>
-    ${seats.map(([key,x,y])=>`<button style="left:${x}%;top:${y}%" data-act="view-${key}" aria-pressed="${view===key}"><i></i>${CAMERAS[key]}</button>`).join('')}
+    ${seats.map(([key,x,y])=>`<button style="left:${x}%;--seat-y:${y}%" data-act="view-${key}" aria-pressed="${view===key}"><i></i>${CAMERAS[key]}</button>`).join('')}
   </div><div class="segments">${(['ground','cinema','free'] as View[]).map(key=>`<button data-act="view-${key}" aria-pressed="${view===key}">${CAMERAS[key]}</button>`).join('')}</div>`
 }
 

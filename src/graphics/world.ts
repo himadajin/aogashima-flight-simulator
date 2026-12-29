@@ -69,10 +69,25 @@ export class World {
     this.scene.add(this.ships.group,a.mesh,b.mesh,this.sea.mesh,this.rain.mesh,this.sunlight,this.sunlight.target,this.ambient)
     this.resize()
   }
-  async load(){
-    await Promise.all([this.surfaces.load(),this.sea.load(),this.islands.aoga.texture(false),this.islands.hachi.texture(false)])
-    const buildings=await Promise.all([this.terrain.aoga,this.terrain.hachi].map(field=>readCity(field,this.obstacles)))
-    const covers=await Promise.all([this.terrain.aoga,this.terrain.hachi].map((field,i)=>Cover.load(field,buildings[i])))
+  async load(advance=()=>{}){
+    const track=async<T>(task:Promise<T>)=>{
+      const result=await task
+      advance()
+      return result
+    }
+    // A cover needs its city, but neither island needs to wait for the
+    // other's downloads. The high-resolution map retains the low fallback.
+    const cities=[this.terrain.aoga,this.terrain.hachi].map(async field=>{
+      const city=await track(readCity(field,this.obstacles))
+      const cover=await track(Cover.load(field,city))
+      return {city,cover}
+    })
+    const [islands]=await Promise.all([
+      Promise.all(cities),track(this.surfaces.load()),track(this.sea.load()),
+      track(this.islands.aoga.texture(false)).then(()=>track(this.islands.aoga.texture(true))),
+      track(this.islands.hachi.texture(false)),
+    ])
+    const buildings=islands.map(i=>i.city),covers=islands.map(i=>i.cover)
     for(const cover of covers)this.islands[cover.field.spec.id].mesh.material.uniforms.uBiomes.value=cover.texture
     this.coast=new Coast(this)
     this.scene.add(this.coast.group)
@@ -96,10 +111,16 @@ export class World {
       for(const item of s.root.children)if(item instanceof T.InstancedMesh)shade.capture(item)
       shade.receive(s.root)
     }
-    await this.islands.aoga.texture(true)
+  }
+  restore(){
+    // Render targets have lost their contents even when the camera hasn't moved.
+    this.environment.invalidate()
+    this.atmo.shadows.invalidate()
+    this.sky.invalidate()
+    this.renderer.info.autoReset=false
   }
   resize(){
-    const w=window.innerWidth,h=window.innerHeight
+    const w=Math.max(1,window.innerWidth),h=Math.max(1,window.innerHeight)
     this.camera.aspect=w/h
     this.camera.updateProjectionMatrix()
     const budget=410000+this.quality*1860000

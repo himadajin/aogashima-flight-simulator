@@ -49,7 +49,7 @@ button[aria-pressed=true]{color:var(--gold)}
 .toggle[aria-checked=true] i:before{background:var(--ink);transform:translateX(16px)}
 .range{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:13px;letter-spacing:.09em;margin-top:15px}
 output{font-weight:550;color:var(--ice);font-size:15px;font-variant-numeric:tabular-nums}
-input[type=range]{appearance:none;width:100%;height:46px;background:none;margin:0;cursor:pointer;touch-action:pan-y}
+input[type=range]{appearance:none;width:100%;height:48px;background:none;margin:0;cursor:pointer;touch-action:pan-y}
 input[type=range]::-webkit-slider-runnable-track{height:3px;background:#d5e8f158;border-radius:3px}
 input[type=range]::-webkit-slider-thumb{appearance:none;background:var(--gold);height:15px;width:15px;border-radius:50%;margin-top:-6px;box-shadow:0 0 0 5px #ffc27a1a}
 input[type=range]::-moz-range-thumb{height:15px;width:15px;background:var(--gold);border:0;border-radius:50%}
@@ -59,6 +59,10 @@ input[type=range]::-moz-range-track{height:3px;background:#d5e8f158}
 .skies button .icon{width:30px;height:30px;stroke-width:1.38}
 .wind-dial{margin:auto;width:173px}
 .wind-dial svg,.day-arc svg{display:block;width:100%}
+.sun-track{position:relative;aspect-ratio:324/153}
+.sun-track svg{height:100%}
+.sun-track small{position:absolute;top:59%;transform:translateX(-50%);font:500 11px var(--digits);text-shadow:0 1px 2px var(--ink)}
+#sun-handle{position:absolute;width:13px;height:13px;transform:translate(-50%,-50%);border-radius:50%;background:var(--gold);box-shadow:0 0 0 7px #ffc27a33}
 .day-arc strong{display:block;font:500 45px/1 var(--digits);text-align:center;letter-spacing:.07em}
 .day-arc input{margin-top:-14px}
 .payload{display:flex;align-items:center;justify-content:space-evenly;padding:18px 5px}
@@ -68,8 +72,8 @@ input[type=range]::-moz-range-track{height:3px;background:#d5e8f158}
 .payload b,.payload strong{display:block}
 .payload strong{font:500 34px var(--digits);color:var(--soft)}
 .map-box{position:relative;width:100%;height:clamp(332px,54vh,444px)}
-.map-box>svg{width:100%;height:100%;display:block}
-.spot{position:absolute;left:47.5%;width:52.5%;height:14.7%;min-height:48px;transform:translateY(-50%);
+.map-box>svg{position:absolute;left:46%;transform:translateX(-46%);width:auto;max-width:100%;height:100%;display:block}
+.spot{position:absolute;top:var(--place-y);left:47.5%;width:52.5%;height:14.7%;min-height:48px;transform:translateY(-50%);
   flex-direction:column;align-items:flex-start;gap:4px;letter-spacing:.03em;font-size:14px;text-align:left;padding:0 0 0 8px}
 .spot:active:not(:disabled){transform:translateY(-50%)}
 .spot span{font-size:11px;opacity:.84}
@@ -81,7 +85,7 @@ input[type=range]::-moz-range-track{height:3px;background:#d5e8f158}
 .view-map>svg{display:block;width:100%;height:100%}
 .view-map button{
   font-size:12px;letter-spacing:.06em;padding:0 6px;gap:5px;position:absolute;
-  min-width:68px;height:48px;transform:translate(-50%,-50%);border-radius:24px;
+  top:var(--seat-y);min-width:68px;height:48px;transform:translate(-50%,-50%);border-radius:24px;
   background:radial-gradient(ellipse closest-side,#0a273f 48%,transparent 100%);font-weight:600;
   text-shadow:0 1px 6px #0a1f2e
 }
@@ -126,13 +130,10 @@ input[type=range]::-moz-range-track{height:3px;background:#d5e8f158}
  .item small{font-size:10px}
  .map-box .spot{font-size:12px;padding:0 0 0 4px}
  .map-box .spot span{font-size:10px}
- .day-arc svg{max-height:90px}
- .day-arc strong{font-size:30px}
  .skies button{height:69px}
  .wind-dial{width:120px}
  .range,.panel-body h3{margin-top:6px}
  .segments button{font-size:12px}
- .view-map{height:330px}
  .preview .wind-dial{width:105px}
 }
 @media(max-width:375px){
@@ -147,4 +148,54 @@ input[type=range]::-moz-range-track{height:3px;background:#d5e8f158}
 }
 @media(max-height:530px) and (orientation:landscape){
  #toast{padding:8px 13px;font-size:11px;bottom:calc(2vh + 64px)}
+}
+
+/* Keep the landing aid legible while short notifications are visible. */
+body:has(#approach:not([hidden])) #toast{
+ bottom:auto;top:calc(max(3vh,env(safe-area-inset-top)) + 70px)
+}
+@media(max-height:570px) and (orientation:landscape){
+ .surround{padding-top:max(2vh,env(safe-area-inset-top));padding-bottom:max(2vh,env(safe-area-inset-bottom))}
+ [data-panel]{max-height:100%}
+ [data-panel=cameras]{width:min(456px,100%)}
+ [data-panel=cameras] .panel-body{display:grid;grid-template-columns:minmax(230px,1fr) 90px;column-gap:14px;padding:1px 0}
+ [data-panel=cameras] .segments{flex-direction:column;justify-content:center}
+ [data-panel=cameras] .segments button{flex:0 0 48px}
+ .view-map{height:clamp(222px,calc(96vh - 72px - env(safe-area-inset-bottom)),332px);margin:0}
+ .view-map button{min-width:60px;padding-inline:3px}
+ .view-map [data-act=view-nose]{top:24px}
+ .view-map [data-act=view-tail]{top:calc(100% - 74px)}
+ .view-map [data-act=view-chase]{top:calc(100% - 24px)}
+ .view-map [data-act=view-gear]{top:min(50%,100% - 124px)}
+ .view-map [data-act=view-left],.view-map [data-act=view-right]{top:50%}
+ [data-panel=map] .map-box{height:clamp(170px,calc(96vh - 130px - env(safe-area-inset-bottom)),333px)}
+ [data-panel=map] .spot:first-of-type{top:max(25px,8.38%)}
+ [data-panel=locations] .map-box{height:max(288px,calc(96vh - 136px - env(safe-area-inset-bottom)))}
+ [data-panel=time]{width:min(374px,100%)}
+ .day-arc{display:grid;grid-template-columns:64px 1fr;row-gap:4px;align-items:center}
+ .day-arc>.sun-track{aspect-ratio:auto;height:clamp(38px,calc(96vh - 276px - env(safe-area-inset-bottom)),90px)}
+ .day-arc>strong{font-size:26px}
+ .sun-track small{font-size:9px}
+ #sun-handle{width:8px;height:8px;box-shadow:0 0 0 4px #ffc27a33}
+ [data-panel=map] .map-distance{top:28%;gap:1px}
+ [data-panel=map] .map-distance b{font-size:26px}
+ .day-arc>input{margin-top:-13px;grid-column:1/-1}
+ .day-arc>input+.segments{grid-column:1/-1}
+ .day-arc h3{font-size:11px;margin:0 8px 0 0}
+ .day-arc .segments button{font-size:11px;padding-inline:1px}
+ .skies button{height:clamp(55px,calc(48vh - 100px),72px);gap:3px}
+ .skies button .icon{height:25px}
+}
+@media(max-height:456px) and (orientation:landscape){
+ [data-panel=locations]{
+   display:grid;grid-template-columns:minmax(0,1fr) 145px;grid-template-rows:auto 1fr auto;
+   gap:0 18px;width:min(526px,100%);padding:4px 15px 4px 10px
+ }
+ [data-panel=locations] .panel-body{grid-area:1/1/4/2;padding:0}
+ [data-panel=locations] .map-box{height:clamp(288px,calc(96vh - 14px - env(safe-area-inset-bottom)),355px)}
+ [data-panel=locations] header{grid-area:1/2/2/3}
+ [data-panel=locations] h2{white-space:nowrap;letter-spacing:.055em}
+ [data-panel=locations] footer{grid-area:3/2/4/3;flex-direction:column;border:0}
+ [data-panel=locations] .cancel{width:100%;height:48px}
+ [data-panel=locations] .go{margin-bottom:6px;padding-inline:10px}
 }

@@ -42,10 +42,23 @@ export function title(p:Preferences){
       </div>
     </div>`
 }
-export const loading=`<div class="load">${mark}<div class="bar"></div><span>島と空を読み込み中</span></div>`
+export const loading=`<div class="load">${mark}<progress class="load-progress" max="10" value="0" aria-label="読み込み"></progress><span>島と空を読み込み中</span></div>`
 export function loadingFailed(reason:string){
   const el=document.querySelector<HTMLElement>('#ui')!
   el.innerHTML=`<div class="load">${mark}<b>起動できませんでした</b><span id="error"></span><button class="go" data-act="retry">${ico('RotateCcw')} 再試行</button></div>`
   el.querySelector('#error')!.textContent=reason
   el.querySelector('button')!.onclick=()=>location.reload()
+}
+
+export function renderInterrupted(reload:()=>void){
+  const el=document.createElement('div')
+  el.className='load'
+  el.id='graphics-interruption'
+  el.setAttribute('role','alert')
+  el.innerHTML=`${mark}<b>3D描画の復帰を待っています</b><div class="bar"></div>
+    <span>再開しない場合はタイトルから起動し直せます。</span>
+    <button class="go" data-act="retry">${ico('RotateCcw')} 軽量画質で再起動</button>`
+  el.querySelector('button')!.onclick=reload
+  document.body.appendChild(el)
+  return el
 }

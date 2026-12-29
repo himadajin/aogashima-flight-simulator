@@ -27,6 +27,7 @@ export class Sky {
   private readonly scale=new T.Vector2()
   private readonly screen:T.Mesh
   readonly uniforms={uSky:{value:this.target.texture},uPixels:{value:new T.Vector2()}}
+  invalidate(){this.prevFov=0}
   constructor(private atmosphere:Atmosphere){
     const geo=new T.PlaneGeometry(2,2)
     this.cloud=new T.Mesh(geo,new T.ShaderMaterial({

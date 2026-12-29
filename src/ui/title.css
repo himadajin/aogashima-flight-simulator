@@ -71,7 +71,7 @@
  .go{min-height:48px;gap:6px}
  .ticket .go{font-size:clamp(12px,1.8vw,15px);padding:0 10px}
  .under{padding-top:0}
- .under button{min-height:40px;font-size:10px}
+ .under button{font-size:10px}
  .route-title{font-size:11px}
  .topline .glyph .icon{width:20px;height:20px}
  .insignia .icon{width:21px;height:21px}
@@ -108,6 +108,7 @@
 @media(max-width:370px) and (orientation:portrait){
  .route-title{font-size:10px;letter-spacing:.06em}
  .route-title span{gap:4px}
- .topline nav .glyph{width:44px}
+ .topline .route-title{letter-spacing:0}
  .ticket .field strong{font-size:11px}
 }
+[data-device=touch] .under button{min-height:48px}

@@ -24,6 +24,10 @@ export class Shadows {
   private readonly last=new T.Vector3(0,-9999,0)
   private readonly updated=new Set<T.Material>()
   private size=0
+  invalidate(){
+    this.size=0
+    this.last.set(0,-9999,0)
+  }
   constructor(){
     this.depth.compareFunction=T.LessEqualCompare
     this.depth.minFilter=this.depth.magFilter=T.LinearFilter

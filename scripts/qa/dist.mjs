@@ -16,7 +16,7 @@ function walk(dir){
     if(stat.isDirectory())walk(name)
     else{
       assert(stat.isFile()&&stat.nlink===1&&stat.size>0,name)
-      assert(/\.(html|js|css|woff2|bin|json|webp|svg|txt|mp3|png)$/.test(name),name)
+      assert(/\.(html|js|css|woff2|bin|json|webp|svg|txt|mp3|png|webmanifest)$/.test(name),name)
       files.add(name)
       bytes+=stat.size
     }
@@ -28,6 +28,10 @@ const read=name=>{
   return readFileSync(join(root,name))
 }
 const text=name=>read(name).toString()
+const manifest=JSON.parse(text('manifest.webmanifest'))
+assert.equal(manifest.start_url,'./')
+assert.equal(manifest.scope,'./')
+for(const {src} of manifest.icons)assert(files.has(src),src)
 const required=['licenses.txt','sound/turbine.mp3','sound/coast.mp3',
   'geo/waves.bin','geo/aoga-profiles.bin',
   ...['rock','rock-n','strata','turf','concrete','asphalt','asphalt-n','vegetation'].map(s=>'surface/'+s+'.webp')]

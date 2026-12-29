@@ -48,6 +48,7 @@ export class Game {
   private unlockOnce=false
   private pausedFrames=0
   private frameId=0
+  private interrupted=false
   private resolution=0
   private hiddenAtStart=false
   // An inspection camera hook is assigned only by the development entry point.
@@ -66,6 +67,7 @@ export class Game {
     this.note=ui.querySelector('#toast')!
     this.input=new Controls(this.rig,{
       active:()=>this.active,
+      photo:()=>this.screen==='photo',
       suspend:()=>this.suspend(),
       unlock:()=>this.unlock(),
       wake:()=>{this.sinceInput=0},
@@ -89,7 +91,7 @@ export class Game {
     this.toTitle()
   }
   get current(){return this.panels.at(-1)?.id}
-  get active(){return !this.current&&this.screen!=='title'&&!document.hidden}
+  get active(){return !this.interrupted&&!this.current&&this.screen!=='title'&&!document.hidden}
   private unlock(){
     if(!this.p.muted&&!this.unlockOnce){
       this.unlockOnce=true
@@ -99,7 +101,7 @@ export class Game {
   private suspend(){
     this.sound.silence()
     this.unlockOnce=false
-    if(!this.current&&this.screen!=='title')this.open('pause')
+    if(!this.current&&this.screen==='flight')this.open('pause')
     this.last=0
   }
   private resize(){
@@ -123,6 +125,7 @@ export class Game {
     }
   }
   private showNote(text:string,icon?:Icon,time=2.3){
+    if(this.hideHUD)return
     this.note.textContent=text
     if(icon)this.note.insertAdjacentHTML('afterbegin',ico(icon))
     this.note.classList.add('active')
@@ -132,6 +135,7 @@ export class Game {
     this.pausedFrames=0
     document.body.dataset.screen=this.screen
     document.body.dataset.hud=this.hideHUD?'off':'on'
+    if(this.hideHUD)this.note.classList.remove('active')
     if(this.screen==='title')this.base.innerHTML=title(this.p)
     else if(this.screen==='flight'&&!this.base.querySelector('#hud')){
       this.base.innerHTML=instruments()
@@ -275,7 +279,7 @@ export class Game {
     if(setting==='hour'){
       this.setWeather({hour:n/60})
       out(localTime(n/60))
-      document.getElementById('sun-handle')!.setAttribute('transform',solarPosition(n/60))
+      document.getElementById('sun-handle')!.setAttribute('style',solarPosition(n/60))
       this.overlay.querySelectorAll<HTMLElement>('[data-act^="sethour-"]').forEach(el=>el.setAttribute('aria-pressed','false'))
     }else if(setting==='windSpeed'){this.setWeather({windSpeed:n});out(n+' m/s')}
     else if(setting==='windFrom'){
@@ -298,6 +302,7 @@ export class Game {
 
 
   action(action:string){
+    if(this.interrupted)return
     const {p,f,rig}=this
     const [family,arg]=action.split('-')
     this.sinceInput=0
@@ -317,6 +322,7 @@ export class Game {
     else if(action==='confirm-restart'||action==='recover')this.depart(f.start,action==='recover')
     else if(action==='confirm-quit')this.toTitle()
     else if(action==='fullscreen'){
+      if(!document.fullscreenEnabled){this.showNote('全画面表示を利用できません');return}
       const request=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
       request.catch(()=>this.showNote('全画面表示を利用できません'))
     }
@@ -484,4 +490,18 @@ export class Game {
   }
   run(){this.frameId=requestAnimationFrame(this.tick)}
   stop(){cancelAnimationFrame(this.frameId);this.sound.silence()}
+  interrupt(){
+    this.interrupted=true
+    this.stop()
+    this.input.clear()
+    this.suspend()
+    delete document.body.dataset.ready
+  }
+  restore(){
+    this.world.restore()
+    this.resize()
+    this.visibleFrames=0
+    this.interrupted=false
+    this.run()
+  }
 }

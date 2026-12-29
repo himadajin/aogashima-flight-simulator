@@ -111,8 +111,8 @@ body[data-hud=off] #hud:not(.quiet)+#restore-hud{display:flex}
 }
 @media(max-width:740px){
  .tools-left,.tools-right{gap:0}
- .tools-left>[data-act=map],.tools-right>[data-act=hud]{display:none}
- .goal{font-size:10px}.goal span{font-size:11px}
+ .tools-left>.glyph[data-act=map],.tools-right>[data-act=hud]{display:none}
+ .goal{font-size:10px;min-width:48px}.goal span{font-size:11px}
  .direction{transform:translateX(-50%) scale(.78);transform-origin:top}
  .readout{width:110px;gap:3px;padding-left:16px}
  .height{padding-left:0;padding-right:16px}
@@ -174,6 +174,7 @@ body[data-hud=off] #hud:not(.quiet)+#restore-hud{display:flex}
  [data-device=touch] .telemetry{font-size:10px}
 }
 @media(orientation:landscape) and (max-width:930px) {
+ [data-device=touch] .command button{padding-inline:6px;gap:4px}
  [data-device=touch] .readout{padding:0;width:86px;gap:4px}
  [data-device=touch] .ladder{display:none}
  [data-device=touch] .readout>strong{font-size:28px}
@@ -205,4 +206,11 @@ body[data-hud=off] #hud:not(.quiet)+#restore-hud{display:flex}
  [data-device=touch] .readout>span{font-size:9px}
  [data-device=touch] .telemetry{font-size:9px}
  [data-device=touch] .telemetry .icon{width:12px;height:12px}
+}
+@media (orientation:portrait) and (max-width:358px){
+ [data-device=touch] .readout{width:63px;gap:2px}
+ [data-device=touch] .readout>strong{font-size:24px}
+ [data-device=touch] .readout>span{font-size:8px;letter-spacing:0}
+ [data-device=touch] .command .mode{padding-inline:5px}
+ .scale{width:142px}
 }

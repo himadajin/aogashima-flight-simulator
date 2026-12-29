@@ -9,6 +9,7 @@ export class Environment {
   private readonly cube=new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   private readonly camera=new T.CubeCamera(.1,30,this.cube)
   private last=NaN
+  invalidate(){this.last=NaN}
   private cover=0
   constructor(atmo:Atmosphere){
     const mat=new T.ShaderMaterial({

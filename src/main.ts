@@ -2,7 +2,8 @@ import {measureCadence} from './player/budget'
 import {World} from './graphics/world'
 import {Terrain} from './world/terrain'
 import {Game} from './player/game'
-import {loading,loadingFailed} from './ui/title'
+import {readOptions,save} from './player/options'
+import {loading,loadingFailed,renderInterrupted} from './ui/title'
 import './ui/core.css'
 import './ui/title.css'
 import './ui/hud.css'
@@ -12,15 +13,39 @@ async function start(){
   const ui=document.querySelector<HTMLElement>('#ui')!
   const canvas=document.querySelector<HTMLCanvasElement>('#world')!
   ui.innerHTML=loading
-  if(!window.WebGL2RenderingContext)throw Error('WebGL 2 に対応したブラウザで開いてください。')
+  if(!window.WebGL2RenderingContext||!window.DecompressionStream){
+    loadingFailed('WebGL 2 と圧縮データの展開に対応したブラウザで開いてください。')
+    return
+  }
   const cadence=measureCadence()
+  const progress=ui.querySelector('progress')!
+  // One base terrain, nine independent loading stages in the world.
+  const advance=()=>{progress.value++}
   const world=new World(canvas,await Terrain.load())
-  await world.load()
+  advance()
+  await world.load(advance)
+  if(world.renderer.getContext().isContextLost())throw Error('Graphics lost during loading')
   const game=new Game(world,ui,cadence())
+  let notice:HTMLElement|undefined
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault()
-    game.stop()
-    loadingFailed('3D描画が中断されました。画質を下げて再試行してください。')
+    if(notice)return
+    game.interrupt()
+    ui.inert=true
+    notice=renderInterrupted(()=>{
+      const options=readOptions()
+      options.graphics='low'
+      save(options)
+      location.reload()
+    })
+  })
+  // Three restores the context first. All flight state remains in memory.
+  canvas.addEventListener('webglcontextrestored',()=>{
+    if(!notice)return
+    notice.remove()
+    notice=undefined
+    ui.inert=false
+    game.restore()
   })
   if(import.meta.env.DEV)(await import('./inspect')).inspection(game)
   game.run()
