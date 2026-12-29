@@ -8,7 +8,12 @@ import {once} from 'node:events'
 import {chromium} from 'playwright-core'
 
 const fps=30,hz=48000
-const scenes=[
+// --window records a continuous sunset arrival. Keep passenger mode on from
+// departure so the pilot, flight dynamics and camera all see the whole trip.
+const windowRun=process.argv.includes('--window')
+const scenes=windowRun?[
+  {name:'window',duration:120,hour:18.29,start:'ocean',view:'right',lead:126},
+]:[
   {name:'title',duration:4,hour:15.7},
   {name:'departure',duration:30,hour:8.25,start:'hachi',controls:true},
   {name:'crossing',duration:5,hour:13.3,start:'ocean',view:'left'},
@@ -21,7 +26,7 @@ const scenes=[
 const length=scenes.reduce((n,s)=>n+s.duration,0)
 const board=process.argv.includes('--board')
 const devices=process.argv.slice(2).filter(arg=>!arg.startsWith('--'))
-const out='.cache/qa/journey'
+const out=windowRun?'.cache/qa/window':'.cache/qa/journey'
 await mkdir(out,{recursive:true})
 
 async function prepare({fps,hz,length,touch,board}){
@@ -92,6 +97,10 @@ async function prepare({fps,hz,length,touch,board}){
       f.events.length=0
       rig.switch(view)
       game.flightStep(0)
+      if(scene.lead){
+        for(let i=0;i<scene.lead*fps;i++)game.flightStep(1/fps)
+        if(f.failed||f.mode!=='cruise')throw Error('Departure did not remain in cruise')
+      }
     }
     document.querySelector('#toast').classList.remove('active')
     document.querySelector('#toast').style.display='none'
@@ -116,7 +125,12 @@ async function prepare({fps,hz,length,touch,board}){
         setInput(t<12?.94:0,t>4&&t<14?.58:0,t>9&&t<11?.17:0)
         game.sinceInput=t<23?0:10
       }
+      const prior=f.mode
       game.flightStep(dt)
+      if(scene.lead){
+        if(prior==='cruise'&&f.mode==='tour')window.turn=f.simTime
+        if(!rig.passenger||f.agl<150||f.grounded)throw Error('Unexpected passenger approach')
+      }
     }
     if(f.failed)throw Error(scene.name+' '+t+' '+f.failed)
     if(capture)render()
@@ -160,8 +174,8 @@ async function record(browser,device){
     await page.evaluate(prepare,{fps,hz,length,touch,board})
     if(!board){
       encoder=spawn('ffmpeg',['-loglevel','error','-nostdin','-y','-f','image2pipe',
-        '-framerate',String(fps),'-vcodec','mjpeg','-i','-','-an','-c:v','libx264','-preset','veryfast',
-        '-threads','4','-crf','18','-pix_fmt','yuv420p',prefix+'-frames.mp4'],{stdio:['pipe','ignore','inherit']})
+        '-framerate',String(fps),'-vcodec','mjpeg','-i','-','-an','-c:v','libx264','-preset',windowRun?'medium':'veryfast',
+        '-threads','4','-crf',windowRun?'21':'18','-pix_fmt','yuv420p',prefix+'-frames.mp4'],{stdio:['pipe','ignore','inherit']})
       done=once(encoder,'close')
     }
     let index=0,shots=0
@@ -169,7 +183,7 @@ async function record(browser,device){
       const start=Date.now()
       await page.evaluate(s=>window.cue(s),scene)
       const n=scene.duration*fps
-      const picks=scene.controls?[2,10,17,25].map(s=>s*fps):[4,Math.floor(n/2),n-3]
+      const picks=windowRun?Array.from({length:24},(_,i)=>(i*5+2)*fps):scene.controls?[2,10,17,25].map(s=>s*fps):[4,Math.floor(n/2),n-3]
       for(let frame=0;frame<n;frame++,index++){
         const capture=!board||picks.includes(frame)
         const {state,jpeg}=await page.evaluate(x=>window.sample(x),{scene,frame,index,capture})
@@ -181,10 +195,14 @@ async function record(browser,device){
       }
       console.log(device,scene.name,index+' frames',((Date.now()-start)/1000).toFixed(1)+' s')
     }
-    assert(trace.at(-1).at(-2)&&trace.at(-1).at(-1)<1.5,'Landing not complete')
-    assert.deepEqual(errors,[])
     const file=prefix+(board?'-board':'')+'.json'
     const result={device,fps,length,scenes,trace}
+    if(windowRun){
+      result.turn=await page.evaluate(()=>window.turn)
+      assert(result.turn>130&&result.turn<195,'No automatic turn near the island')
+      assert.equal(await page.evaluate(()=>window.game.f.mode),'tour')
+    }else assert(trace.at(-1).at(-2)&&trace.at(-1).at(-1)<1.5,'Landing not complete')
+    assert.deepEqual(errors,[])
     if(!board){
       encoder.stdin.end()
       assert.equal((await done)[0],0)
@@ -217,7 +235,7 @@ async function record(browser,device){
 const browser=await chromium.launch({channel:'chrome',args:['--enable-webgl']})
 try{
   const results=[]
-  for(const device of devices.length?devices:['desktop','touch'])results.push(await record(browser,device))
+  for(const device of devices.length?devices:windowRun?['desktop']:['desktop','touch'])results.push(await record(browser,device))
   if(results.length>1){
     const flight=trace=>trace.filter(p=>p[0]!=='title')
     assert.deepEqual(flight(results[0]),flight(results[1]))
