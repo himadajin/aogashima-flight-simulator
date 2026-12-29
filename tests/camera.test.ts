@@ -4,6 +4,7 @@ import {Object3D, PerspectiveCamera, Vector3} from 'three'
 import {Weather} from '../src/sim/weather'
 import {Flight, NEUTRAL, STEP} from '../src/sim/flight'
 import {CAMERAS, CameraRig, type View} from '../src/player/camera'
+import {PassengerApproach} from '../src/player/passenger'
 import {mixStick} from '../src/player/controls'
 import {CALDERA} from '../src/world/terrain'
 import {terrainFixture} from './fixtures'
@@ -74,4 +75,37 @@ test('tour starts tangent to the orbit and keeps the caldera framed on the first
     assert(Math.abs(f.bank)<.11)
     assert(Math.abs(target.x)<.16&&Math.abs(target.y)<.17)
   }
+})
+
+test('the default inbound cruise gives advance notice and brings the caldera into the right window',()=>{
+  const f=new Flight(terrain),w=new Weather()
+  const advice=new PassengerApproach()
+  const body=new Object3D(),target=new Vector3()
+  const camera=new PerspectiveCamera(44,16/9,1,140000),rig=new CameraRig(camera)
+  f.reset('ocean')
+  rig.switch('right')
+  let notice=0,turn=0,first=0
+  for(let i=0;i<30*235;i++){
+    for(let k=0;k<4;k++){
+      const p=f.position
+      w.update(STEP,p.x,p.y,p.z)
+      f.step(NEUTRAL,STEP,w)
+    }
+    const event=advice.update(f,rig.passenger)
+    if(event==='notice')notice=f.simTime
+    if(event==='turn'){
+      turn=f.simTime
+      f.setMode('tour')
+    }
+    body.position.copy(f.position);body.quaternion.copy(f.quaternion)
+    rig.update(f,body,1/30,NEUTRAL)
+    camera.updateMatrixWorld()
+    target.set(CALDERA.x,225,CALDERA.z).project(camera)
+    if(!first&&target.z<1&&Math.abs(target.x)<.8&&Math.abs(target.y)<.9)first=f.simTime
+    assert.ok(!f.failed&&f.agl>150)
+  }
+  assert.ok(notice>115&&turn-notice>=5.2)
+  assert.ok(first>turn&&first<205)
+  assert.equal(f.mode,'tour')
+  assert.ok(target.z<1&&Math.abs(target.x)<.58&&Math.abs(target.y)<.6)
 })
