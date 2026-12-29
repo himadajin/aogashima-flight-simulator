@@ -15,7 +15,7 @@ float reliefAt(vec2 p) {
  return residual(p,uGrid0,0)+residual(p,uGrid1,1)
     +residual(p,uGrid2,2)+residual(p,uGrid3,3);
 }
-attribute vec4 patchLoc;
+attribute vec4 patchLoc,edgeSteps;
 varying vec3 vWorld,vNormal;
 varying float vShadow;
 float sampleZ(vec2 p){
@@ -39,17 +39,23 @@ float triangleHeight(vec2 point) {
  return (span-1.)*vertexHeight(cell+1)+(1.-ab.y)*east+(1.-ab.x)*south;
 }
 void main(){
- vec2 point=patchLoc.xy+position.xz*patchLoc.z;
+ // Both cells along a seam must share identical world coordinates. Collapse
+ // the extra vertices of the finer edge onto the adjacent 32-segment mesh.
+ vec2 cell=position.xz*32.;
+ float sx=cell.y==0.?edgeSteps.z:cell.y==32.?edgeSteps.w:1.;
+ float sz=cell.x==0.?edgeSteps.x:cell.x==32.?edgeSteps.y:1.;
+ vec2 stride=vec2(sx,sz);
+ vec2 point=patchLoc.xy+floor(cell/stride+.5)*stride*(patchLoc.z/32.);
  bool fine=patchLoc.z<32.*uStep;
  float h=fine?triangleHeight(point):vertexHeight(ivec2(round((point-uRect.xy)/uStep-.5)));
- float skirt=position.y*patchLoc.w;
  float e=uStep*max(1.,patchLoc.z/(32.*uStep)*.34);
  vec2 d=vec2(e,0.);
  vec2 tilt=vec2(sampleZ(point-d.xy)-sampleZ(point+d.xy),
                 sampleZ(point-d.yx)-sampleZ(point+d.yx));
- if(fine) {
-   float band=uReliefRadius;
-   float fade=1.-smoothstep(.57*band,band,distance(vec3(point.x,h,point.y),uEye));
+ float band=uReliefRadius;
+ float range=distance(vec3(point.x,h,point.y),uEye);
+ if(fine&&range<band) {
+   float fade=1.-smoothstep(.57*band,band,range);
    h+=reliefAt(point)*fade;
    vec2 off=vec2(patchLoc.z/32.,.0);
    vec2 close=vec2(reliefAt(point-off.xy)-reliefAt(point+off.xy),
@@ -68,7 +74,7 @@ void main(){
     }
  }
  vec2 rel=point-uEye.xz;
- vWorld=vec3(point.x,h+skirt,point.y);
+ vWorld=vec3(point.x,h,point.y);
  vec3 p=vWorld-uEye;
  p.y-=dot(rel,rel)*uEarth;
  gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*p,1.);
