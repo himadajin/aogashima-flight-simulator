@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { dataURL, type HeightField } from '../world/terrain'
 import {Detail} from './detail'
+import {aerialTexture} from './aerial'
 import {PatchEdges} from './patches'
 import type { Atmosphere } from './atmosphere'
 import type { Surfaces } from './surfaces'
@@ -142,17 +143,11 @@ export class Land {
     if(this.loading||this.retry>performance.now()||this.color&&(!high||this.color!==this.overview))return
     this.loading=true
     try{
-      const tex:T.Texture<HTMLImageElement|HTMLCanvasElement>=await new T.TextureLoader().loadAsync(dataURL(this.field.spec.id+(high?'':'-low')+'.webp').href)
-      tex.flipY=false
-      tex.anisotropy=4
+      const island=this.field.spec.id
+      const reduced=high&&matchMedia('(any-pointer: coarse)').matches
+      const width=reduced?(island==='aoga'?1536:2048):undefined
+      const tex=await aerialTexture(dataURL(island+(high?'':'-low')+'.webp'),width)
       if(!high)this.overview=tex
-      if(high&&matchMedia('(any-pointer: coarse)').matches){
-        const canvas=document.createElement('canvas')
-        canvas.width=Math.round(tex.image.width*.5)
-        canvas.height=Math.round(tex.image.height*.5)
-        canvas.getContext('2d')!.drawImage(tex.image,0,0,canvas.width,canvas.height)
-        tex.image=canvas
-      }
       this.mesh.material.uniforms.uColor.value=this.color=tex
     }catch(error){
       if(!this.overview)throw error

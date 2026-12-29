@@ -102,6 +102,7 @@ try{
     const deny=()=>{throw new DOMException('Blocked in test','SecurityError')}
     Object.defineProperty(window,'localStorage',{get:deny})
     Object.defineProperty(navigator,'getGamepads',{value:deny})
+    Object.defineProperty(window,'createImageBitmap',{value:undefined})
   })
   let blocked=0
   await restricted.route('**/geo/detail/aoga-*',r=>{blocked++;return r.fulfill({status:503,body:'test'})})
@@ -112,6 +113,6 @@ try{
   await restricted.waitForSelector('#hud[data-mode=route]:not(.ground)')
   await restricted.screenshot({path:out+'/fallback.jpg'})
   assert(blocked>0)
-  console.log('Touch start with unavailable storage, gamepad and '+blocked+' detail resources passed')
+  console.log('Touch start without bitmap decoding, storage, gamepad and '+blocked+' detail resources passed')
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

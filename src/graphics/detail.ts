@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {dataURL,fetchBinary,type HeightField} from '../world/terrain'
 import {TILE_SIZE as SIDE,reliefKey} from '../world/relief'
+import {aerialTexture} from './aerial'
 
 const empty=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1)
 empty.needsUpdate=true
@@ -77,16 +78,7 @@ export class Detail {
   private async request(tile:Tile,q:number){
     tile.pending=true
     try{
-      const tex:T.Texture<HTMLImageElement|HTMLCanvasElement>=await new T.TextureLoader().loadAsync(tile.url)
-      if(q<.36&&tex.image.width>960){
-        const small=document.createElement('canvas')
-        small.width=small.height=896
-        small.getContext('2d')!.drawImage(tex.image,0,0,896,896)
-        tex.image=small
-      }
-      tex.flipY=false
-      tex.anisotropy=4
-      tile.texture=tex
+      tile.texture=await aerialTexture(tile.url,q<.36?960:undefined)
       this.resident.add(tile)
     }catch{
       tile.retry=performance.now()+30000
