@@ -40,10 +40,13 @@
 #hud[data-gear=down] .wheels{color:#95f5d3}
 #hud[data-gear=moving] .wheels{color:var(--gold)}
 #hud[data-gear=up] .wheels{display:none}
-.ladder{position:absolute;top:0;left:0;bottom:0;width:15px;background:linear-gradient(90deg,currentColor 1px,transparent 1px),repeating-linear-gradient(0deg,currentColor 0 1px,transparent 1px 8px) left center/7px 100% no-repeat;opacity:.92}
-.ladder:after{content:"";position:absolute;left:0;top:32%;width:14px;height:2px;background:currentColor}
+#hold-course{position:absolute;top:17px;left:calc(50% - 6px);background:var(--ice);width:12px;height:7px;clip-path:polygon(0 0,50% 55%,100% 0,100% 48%,50% 100%,0 48%)}
+.ladder{position:absolute;top:0;left:0;bottom:0;width:16px;overflow:hidden;border-left:1px solid #ffffffdf;opacity:.96}
+.ladder:before{content:"";position:absolute;top:calc(32% - 64px);bottom:0;left:0;width:6px;background:repeating-linear-gradient(180deg,currentColor 0 1px,transparent 1px 8px);transform:translateY(var(--scroll,0px))}
+.ladder:after{content:"";position:absolute;left:0;top:32%;width:10px;height:2px;background:currentColor}
+.ladder i{position:absolute;right:0;top:clamp(4px,calc(32% + var(--target,0px)),100% - 5px);width:7px;height:10px;transform:translateY(-4px);background:var(--ice);clip-path:polygon(0 50%,100% 0,100% 100%)}
 .height .ladder{left:auto;right:0;transform:scaleX(-1)}
-#hud:not([data-mode=manual]) .ladder:after{background:var(--ice);height:3px}
+#hud[data-mode=manual] .ladder i,#hud[data-mode=manual] #hold-course{display:none}
 .command,.seatbar,.photo-tools{
  display:flex;align-items:center;position:absolute;bottom:var(--lower);left:50%;transform:translateX(-50%);
  background:#061c2f73;border:1px solid #ffffff2b;border-radius:5px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow:hidden
@@ -93,7 +96,10 @@ body[data-hud=off] #hud:not(.quiet)+#restore-hud{display:flex}
 .photo-tools{gap:12px;background:none;border:none;backdrop-filter:none;-webkit-backdrop-filter:none;overflow:visible}
 .photo-tools button{background:#061c2f8a}
 .photo-tools .shutter{background:var(--light);color:var(--ink);height:60px;width:60px;outline:2px solid white;outline-offset:4px}
-#photo-keys{position:absolute;bottom:var(--lower);left:var(--outer);font-size:12px}
+#photo-pad{display:none}
+[data-device=pad] #photo-keys{display:none}
+@media(min-width:961px){[data-device=pad] #photo-pad{display:block}}
+#photo-keys,#photo-pad{position:absolute;bottom:var(--lower);left:var(--outer);font-size:12px}
 #photo-keys kbd{margin:0 4px 0 8px}
 @media(max-width:960px){
  .command button{padding:0 12px}

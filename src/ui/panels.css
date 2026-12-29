@@ -102,9 +102,10 @@ input[type=range]::-moz-range-track{height:3px;background:#d5e8f158}
 .attribution h3:first-child{margin-top:4px}
 .confirm{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding-block:26px;font-size:13px}
 .confirm .icon{width:47px;height:47px;stroke-width:1}
-.trace{display:flex;gap:12px;align-items:center;padding:24px 8px;color:var(--gold)}
-.trace span{border-radius:50%;border:2px solid var(--ice);height:12px;width:12px}
-.trace i{flex:1;border-top:1px dashed var(--soft)}
+.trace{padding:10px 0;color:var(--gold)}
+.trace span{display:flex;gap:12px;align-items:center;font-size:14px;letter-spacing:.08em}
+.trace>svg{display:block;width:100%;margin-top:6px}
+[data-panel=crash] [data-act=recover]{color:var(--ice)}
 #toast{display:flex;align-items:center;justify-content:center;gap:10px;position:absolute;bottom:max(2vh + 76px,14%);left:50%;transform:translate(-50%,-3px);padding:11px 18px;font-size:13px;font-weight:540;color:white;background:#03182ac9;border-radius:4px;opacity:0;transition:opacity .3s,transform .3s;white-space:nowrap;letter-spacing:.06em}
 #toast.active{opacity:1;transform:translate(-50%,3px)}
 #toast .icon{width:18px;height:18px;color:var(--ice)}

@@ -30,10 +30,11 @@ export const GRAVITY=9.80665
 const UP=new Vector3(0,1,0)
 const TURN=new Euler(0,0,0,'YXZ')
 const AUTO_HEIGHT=640
-const TOUR={x:565,z:-85,radius:2360}
+export const TOUR={x:565,z:-85,radius:2360}
 const YAW_RATE=52*DEG
 
 export interface Snapshot {
+  time:number
   pos:Vector3
   vel:Vector3
   q:Quaternion
@@ -125,6 +126,8 @@ export class Flight {
   engine=true
   failed:Failure|null=null
   checkpoint?:Snapshot
+  // Only the most recent altitude profile is retained, in memory.
+  readonly profile:{time:number;alt:number;surface:number}[]=[]
   simTime=0
   holdHeading=0
   holdSpeed=0
@@ -143,6 +146,14 @@ export class Flight {
   get range(){return Math.hypot(this.goal.x-this.position.x,this.goal.z-this.position.z)}
   get bearing(){return Math.atan2(this.goal.x-this.position.x,this.position.z-this.goal.z)}
   get landing(){return this.autoLanding}
+  private get densityRatio(){return Math.exp(-Math.max(this.position.y,0)/9000)}
+  // Approximate the pitot reading from the same density used for forces.
+  get indicatedSpeed(){return this.airspeed*Math.sqrt(this.densityRatio)}
+  get targetIndicatedSpeed(){
+    const x=Math.sin(this.targetHeading)*this.targetSpeed-this.wind.x
+    const z=-Math.cos(this.targetHeading)*this.targetSpeed-this.wind.z
+    return Math.hypot(x,z)*Math.sqrt(this.densityRatio)
+  }
 
   reset(start:Start){
     const spec=STARTS[start]
@@ -193,10 +204,12 @@ export class Flight {
     this.readAttitude()
     this.airSpeedReset()
     this.setMode(mode)
+    this.profile.length=0
+    this.recordHeight()
   }
 
   snapshot():Snapshot{
-    return {pos:this.position.clone(),vel:this.velocity.clone(),q:this.quaternion.clone(),omega:this.omega.clone(),
+    return {time:this.simTime,pos:this.position.clone(),vel:this.velocity.clone(),q:this.quaternion.clone(),omega:this.omega.clone(),
       collective:this.collective,gear:this.gear,grounded:this.grounded,fuel:this.fuel}
   }
   recover(){
@@ -265,7 +278,12 @@ export class Flight {
     this.tiltRotor()
     this.applyForces(dt)
     this.contact(dt,w)
-    if(this.failed)return
+    if(this.failed){
+      this.recordHeight()
+      // The weather or nearby terrain detail may have changed since the save.
+      if(this.checkpoint&&!this.clearPath(this.checkpoint.pos,this.checkpoint.vel,w))this.checkpoint=undefined
+      return
+    }
     this.integrate(dt)
     this.readAttitude()
     this.updateSafety(dt,w)
@@ -405,8 +423,8 @@ export class Flight {
 
   private applyForces(dt:number){
     const body=this.bodyFlow,air=this.frame, mass=this.mass
-    const density=1.225*Math.exp(-Math.max(this.position.y,0)/9000)
-    const densityRatio=density/1.225
+    const densityRatio=this.densityRatio
+    const density=1.225*densityRatio
     const etl=.116*smoothstep(this.airspeed,4.5,22)
     const cushion=.155*Math.exp(-Math.max(0,this.agl-1.5)/3.9)*(1.-smoothstep(this.airspeed,2,24))
     this.liftEfficiency=(1+etl+cushion)*densityRatio**.32
@@ -556,14 +574,25 @@ export class Flight {
       this.quaternion.multiply(this.deltaQ).normalize()
     }
   }
+  private recordHeight(){
+    this.profile.push({time:this.simTime,alt:this.position.y,surface:this.position.y-this.agl})
+    if(this.profile.length>151)this.profile.shift()
+  }
+  private clearPath(pos:Vector3,vel:Vector3,w:Weather){
+    for(let i=0;i<=12;i++){
+      const t=i*.5,x=pos.x+t*vel.x,z=pos.z+t*vel.z,y=pos.y+t*vel.y
+      if(y<Math.max(0,this.surface.height(x,z))+36||w.cloudAt(x,y,z)||this.obstacles?.hits(x,y,z,9))return false
+    }
+    return true
+  }
   private updateSafety(dt:number,w:Weather){
+    if(this.simTime-this.profile[this.profile.length-1].time>=.4-1e-6)this.recordHeight()
     const p=this.position
     const obscured=p.y>w.cloudBase-20 && p.y<w.cloudBase+w.cloudDepth && w.cover>.48
     if(this.agl>50&&!obscured&&Math.abs(this.bank)<.28&&Math.abs(this.pitch)<.34&&Math.abs(this.velocity.y)<4.5){
       this.stableTime+=dt
       if(this.stableTime>3.5){
-        const future=this.surface.height(p.x+this.velocity.x*6,p.z+this.velocity.z*6)
-        if(p.y+this.velocity.y*6>future+36)this.checkpoint=this.snapshot()
+        if(this.clearPath(p,this.velocity,w))this.checkpoint=this.snapshot()
         this.stableTime=0
       }
     }else this.stableTime=0

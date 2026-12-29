@@ -1,7 +1,8 @@
+import {chartPosition,insets} from './chart'
 import {CAMERAS,type View} from '../player/camera'
 import {GRAPHICS,ASSIST,type Preferences} from '../player/options'
-import {STARTS,type ControlMode, type Flight, type Start} from '../sim/flight'
-import {clamp,DEG,localTime,pad,skies,type Conditions,type Sky} from '../sim/weather'
+import {STARTS,TOUR,type ControlMode, type Flight, type Start} from '../sim/flight'
+import {DEG,localTime,pad,skies,type Conditions,type Sky} from '../sim/weather'
 import {ico,iconButton,skyIcon,type Icon} from './symbols'
 import {distance,MODES} from './hud'
 
@@ -29,27 +30,32 @@ function range(id:string,label:string,low:number,high:number,step:number,value:n
 function toggle(id:string,name:string,on:boolean){
   return `<button class="toggle" role="switch" data-act="${id}" aria-checked="${on}">${name}<i></i></button>`
 }
-const pathPoints:Record<Start,[number,number]>={hachi:[87,49],return:[82,101],ocean:[66,167],approach:[63,215],aoga:[61,267],orbit:[113,314]}
+function routePoint(id:Start){
+  const [x,,z]=STARTS[id].position
+  return chartPosition(x,z)
+}
+const tour=Array.from({length:65},(_,i)=>{
+  const a=Math.PI*i/32
+  return chartPosition(TOUR.x+TOUR.radius*Math.sin(a),TOUR.z-TOUR.radius*Math.cos(a)).map(n=>n.toFixed(1)).join(',')
+}).join(' ')
 const yPoints:Record<Start,number>={hachi:32,return:90,ocean:148,approach:206,aoga:264,orbit:322}
 const subtitles:Record<Start,string>={hachi:'青ヶ島まで 71.9 km',return:'八丈島まで 12.5 km',ocean:'巡航保持',approach:'北岸まで約 1 km',aoga:'八丈島まで 71.9 km',orbit:'右窓に青ヶ島'}
 function chart(f:Flight,spot:Start,live:boolean){
   const order=Object.keys(yPoints) as Start[]
-  const center=live?clamp((f.position.z+73129)/71898,0,1):0
-  const currentPos=`<g transform="translate(${87-26*center+clamp((f.position.x-2172+2227*center)*.003,-46,46)} ${49+218*center}) rotate(${f.heading/DEG})">
-    <path d="M0 -9 5 6 0 3 -5 6Z" fill="#ffc27a" stroke="#061e36" stroke-width="1"/></g>`
+  const currentPos=`<g transform="translate(${chartPosition(f.position.x,f.position.z).join(' ')}) rotate(${f.heading/DEG})">
+    <circle r="9" fill="#082338" fill-opacity=".55"/>
+    <path d="M0 -10 6 6 0 3 -6 6Z" fill="#fff" stroke="#061e36" stroke-width="1"/></g>`
   return `<div class="map-box">
     <svg viewBox="0 0 338 370" preserveAspectRatio="none" aria-hidden="true">
-      <image href="geo/hachi-chart.svg" x="3" y="5" width="146" height="114"/>
-      <image href="geo/aoga-chart.svg" x="31" y="237" width="96" height="129"/>
-      <path d="M87 49 61 267" fill="none" stroke="#c3f1fc" stroke-dasharray="4 4"/>
-      <path d="M61 238C111 220 155 318 104 354S-10 269 61 238" transform="translate(4 -1) scale(.925 1)"
-        fill="none" stroke="#a1e5f2a6" stroke-width="1" stroke-dasharray="2 4"/>
+      ${insets.map(r=>`<image href="geo/${r.id}-chart.svg" x="${r.x}" y="${r.y}" width="${r.width}" height="${r.height}"/>`).join('')}
+      <path d="M${routePoint('hachi')} L${routePoint('aoga')}" fill="none" stroke="#c3f1fc" stroke-dasharray="4 4"/>
+      <polyline points="${tour}" fill="none" stroke="#a1e5f2a6" stroke-width="1" stroke-dasharray="2 4"/>
       <path d="M15 146v-18M11 134l4 -6 4 6" stroke="currentColor" fill="none" stroke-width="1"/>
       <text x="15" y="123" font-size="9" text-anchor="middle" fill="currentColor">N</text>
       ${order.filter(id=>!live||id==='hachi'||id==='aoga').map(id=>{
-        const [x,y]=pathPoints[id],color=(live?id===f.destination:id===spot)?'#ffc27a':'#dfedf4'
+        const [x,y]=routePoint(id),color=(live?id===f.destination:id===spot)?'#ffc27a':'#dfedf4'
         return `<g stroke="${color}" fill="${color}">
-          <path d="M${x} ${y}H${128+(y-yPoints[id])} L147 ${yPoints[id]} H155" fill="none" opacity=".56"/>
+          <path d="M${x} ${y}H${Math.max(x,138-Math.abs(y-yPoints[id]))} L147 ${yPoints[id]} H155" fill="none" opacity=".56"/>
           <circle cx="${x}" cy="${y}" r="3.5"/>${color==='#ffc27a'?`<circle cx="${x}" cy="${y}" r="8" fill="none"/>`:''}</g>`
       }).join('')}
       ${live?currentPos:''}
@@ -158,6 +164,27 @@ const credits=`<div class="attribution">
   <a href="licenses.txt" target="_blank" rel="noopener">ライブラリと書体のライセンス ${ico('ExternalLink')}</a></div>`
 
 const failure={water:'海面に接触',impact:'強い衝撃',rotor:'回転翼が接触',hull:'機体が接触',obstacle:'構造物に接触'}
+function profile(f:Flight){
+  const points=f.profile,first=points[0],save=f.checkpoint
+  const last=points[points.length-1],old=save&&save.time<first.time
+  const floor=Math.min(...points.map(p=>p.surface))
+  const ceiling=Math.max(floor+10,save?.pos.y??0,...points.map(p=>p.alt))
+  const left=old?38:10
+  const y=(h:number)=>(73-(h-floor)*61/(ceiling-floor)).toFixed(1)
+  const x=(t:number)=>(left+(t-first.time)*(310-left)/Math.max(.001,last.time-first.time)).toFixed(1)
+  const line=(name:'alt'|'surface')=>points.map(p=>x(p.time)+','+y(p[name])).join(' ')
+  return `<div class="trace">
+    <span>${ico('Helicopter')}${failure[f.failed??'impact']}</span>
+    <svg viewBox="0 0 320 86" role="img" aria-label="直前の高度と地表、接触地点">
+      <path d="M${left} 78V${y(first.surface)} L${line('surface')} V78Z" fill="#9bdde542"/>
+      <polyline points="${line('alt')}" stroke="#f3f6f4" stroke-width="1.6" fill="none"/>
+      ${first.time===0?`<circle cx="10" cy="${y(first.alt)}" r="3" fill="white"/>`:''}
+      ${old?`<path d="M10 ${y(save.pos.y)} L38 ${y(first.alt)}" stroke="#96dce4" stroke-dasharray="3 4"/>`:''}
+      ${save?`<circle cx="${old?10:x(save.time)}" cy="${y(save.pos.y)}" r="5" fill="#092235" stroke="#96dce4" stroke-width="2"/>`:''}
+      <path transform="translate(310 ${y(last.alt)})" d="M-4-4 4 4M-4 4 4-4" stroke="#ffc27a" stroke-width="2.6"/>
+    </svg>
+  </div>`
+}
 function choices(f:Flight){
   const names:Record<ControlMode,string>={manual:'',cruise:'針路・高度・速度',hover:'減速して静止',tour:'青ヶ島を右回り',route:f.goal.label+'へ着陸'}
   return (Object.keys(MODES) as ControlMode[]).map(id=>row(id,MODES[id][1],MODES[id][0],names[id],
@@ -191,7 +218,7 @@ function content(id:Panel,p:Preferences,w:Conditions,f:Flight,view:View,tab:Help
     case 'credits':return credits
     case 'quit':case 'restart':return `<div class="confirm">${ico(id==='quit'?'Home':'RotateCcw')}<span>現在のフライトは終了します</span></div>
       <button class="go wide" data-act="confirm-${id}">${id==='quit'?'タイトルへ':'最初から飛ぶ'}</button>`
-    case 'crash':return `<div class="trace"><span></span><i></i><small>${failure[f.failed??'impact']}</small></div>`+
+    case 'crash':return profile(f)+
       (f.checkpoint?row('recover','RotateCcw','直前の安定飛行','高度 '+Math.round(f.checkpoint.pos.y)+' m'):'')+
       row('confirm-restart','MapPin','出発地点',STARTS[f.start].label)+row('confirm-quit','Home','タイトルへ')
   }

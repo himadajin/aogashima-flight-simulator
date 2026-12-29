@@ -25,7 +25,7 @@ function flightside(id:string,icon:Icon,key:string,caption:string){
   ${ico(icon)}<span>${caption}</span><kbd>${key}</kbd></button>`
 }
 const ticks=Array.from({length:25},(_,i)=>`<i data-tick="${i}"></i>`).join('')
-const tape=`<div class="ladder"></div>`
+const tape=`<div class="ladder" aria-hidden="true"><i></i></div>`
 export function instruments(){
   return `
     <div id="hud">
@@ -36,7 +36,7 @@ export function instruments(){
         <button class="goal" data-act="map"><b id="destination"></b><span id="range"></span></button>
       </div>
       <div class="direction">
-        <div class="scale"><div id="bearings">${ticks}</div><i id="marker"></i></div>
+        <div class="scale"><div id="bearings">${ticks}</div><i id="marker"></i><i id="hold-course"></i></div>
         <div class="pointer"></div><span id="heading"></span>
       </div>
       <div class="tools-right">
@@ -89,6 +89,7 @@ export function photoHUD(){
         ${iconButton('zoom-out','広角','ZoomOut')}${iconButton('capture','写真を保存','Camera','shutter')}${iconButton('zoom-in','望遠','ZoomIn')}
       </div>
       <div id="photo-keys"><kbd>W A S D</kbd> 移動 <kbd>R Z</kbd> 昇降 <kbd>ドラッグ</kbd> 見回す</div>
+      <div id="photo-pad"><kbd>A</kbd> 撮影　 <kbd>X</kbd> グリッド　 <kbd>B</kbd> 戻る</div>
     </div>`
 }
 
@@ -105,13 +106,17 @@ export class HUD {
   private readonly height=get('height')
   private readonly tape=get('bearings')
   private readonly marker=get('marker')
+  private readonly course=get('hold-course')
+  private readonly speedTape=this.el.querySelector<HTMLElement>('.speed .ladder')!
+  private readonly altitudeTape=this.el.querySelector<HTMLElement>('.height .ladder')!
   private near=false
   private mode=''
   private base=-1
   private lastTime=-1
   update(f:Flight,w:Weather,cam:CameraRig,metric:boolean,active:boolean){
-    const speed=f.airspeed*(metric?3.6:1.943844)
-    const alt=f.position.y*(metric?1:3.28084)
+    const speedUnit=metric?3.6:1.943844,altUnit=metric?1:3.28084
+    const speed=f.indicatedSpeed*speedUnit
+    const alt=f.position.y*altUnit
     const delta=wrapAngle(f.bearing-f.heading)/DEG
     const angle=degrees(f.heading)
     const base=Math.floor(angle/5)
@@ -129,6 +134,10 @@ export class HUD {
     const edge=innerWidth<460?64:innerWidth<620?80:118
     this.marker.style.transform='translateX('+clamp(4*delta,-edge,edge)+'px) rotate(45deg)'
     this.marker.hidden=f.range<12
+    if(f.mode!=='manual'){
+      const error=wrapAngle(f.targetHeading-f.heading)/DEG
+      this.course.style.transform='translateX('+clamp(4*error,-edge,edge)+'px)'
+    }
     display(get('heading'),pad(Math.round(angle)%360,3)+'°')
     if(cam.passenger)display(get('seat'),CAMERAS[cam.view])
     this.el.classList.toggle('passenger',cam.passenger)
@@ -157,6 +166,13 @@ export class HUD {
     }
     if(Math.abs(this.lastTime-f.simTime)<.07)return
     this.lastTime=f.simTime
+    // A moving scale with a white current mark and a cyan command bug.
+    const tape=(el:HTMLElement,value:number,target:number,step:number)=>{
+      el.style.setProperty('--scroll',((value/step)%1*8).toFixed(1)+'px')
+      if(f.mode!=='manual')el.style.setProperty('--target',((value-target)/step*8).toFixed(1)+'px')
+    }
+    tape(this.speedTape,speed,f.targetIndicatedSpeed*speedUnit,metric?10:5)
+    tape(this.altitudeTape,alt,f.targetAltitude*altUnit,metric?5:20)
     display(this.speed,''+Math.round(speed))
     display(this.height,''+Math.round(alt))
     display(get('speed-unit'),metric?'km/h':'KIAS')

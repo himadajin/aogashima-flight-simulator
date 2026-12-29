@@ -51,6 +51,15 @@ export class Weather {
     this.update(0,0,0,0)
   }
 
+  private cell(x:number,z:number){
+    const p=x-this.offset.x,q=z-this.offset.z
+    return .25*Math.sin(p*.00086+q*.00031)+.25*Math.sin(q*.00046-p*.00023+1.2)
+  }
+  cloudAt(x:number,y:number,z:number){
+    const sky=skies[this.config.sky],patch=this.cell(x,z)
+    const base=sky.base+110*patch
+    return sky.cloud+patch*.14>.48&&y>base-20&&y<base+sky.depth
+  }
   update(dt:number,x:number,y:number,z:number) {
     const c=this.config
     this.elapsed+=dt
@@ -68,8 +77,7 @@ export class Weather {
     this.wind.set(-Math.sin(c.windFrom*DEG),0,Math.cos(c.windFrom*DEG)).multiplyScalar(c.windSpeed)
     this.offset.addScaledVector(this.wind,dt)
     // Weather cells are stationary relative to the advected air, not the viewer.
-    const p=x-this.offset.x,q=z-this.offset.z
-    const patch=.5+.25*Math.sin(p*.00086+q*.00031)+.25*Math.sin(q*.00046-p*.00023+1.2)
+    const patch=.5+this.cell(x,z)
     const sky=skies[c.sky]
     const target=clamp(sky.cloud+(patch-.5)*.14,.06,1)
     const change=dt===0?1:1-Math.exp(-dt*1.35)

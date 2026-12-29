@@ -163,3 +163,67 @@ test('passenger mass affects torque, inertia and centre-of-gravity response',()=
   assert.ok(b.trimmed-a.trimmed>.001)
   assert.ok(a.f.position.distanceTo(b.f.position)>.2)
 })
+
+test('indicated speed and guidance use the same wind and density as the airframe',()=>{
+  const {flight:f}=flightAt('ocean')
+  f.wind.set(0,1,-5)
+  f.targetSpeed=45
+  f.targetHeading=0
+  f.airspeed=40
+  f.position.y=0
+  assert.equal(f.indicatedSpeed,40)
+  assert.equal(f.targetIndicatedSpeed,40)
+  f.position.y=2000
+  assert.ok(f.indicatedSpeed<36&&f.indicatedSpeed>35)
+  assert.equal(f.indicatedSpeed,f.targetIndicatedSpeed)
+})
+
+test('all three tyres settle within 5 cm of the painted surface at both pads',()=>{
+  for(const start of ['aoga','hachi'] as const)for(const passengers of [0,5,9]){
+    const {flight:f,tick}=flightAt(start,12)
+    f.passengers=passengers
+    for(const running of [true,false]){
+      f.engine=running
+      tick(18)
+      assert.ok(f.grounded&&!f.failed)
+      for(const [i,leg] of f.frame.feet.entries()){
+        const tire=leg.clone()
+        tire.y+=f.compression[i]
+        tire.applyQuaternion(f.quaternion).add(f.position)
+        const error=tire.y-terrain.height(tire.x,tire.z)-.015
+        assert(Math.abs(error)<.05,start+' wheel '+i+' offset '+error)
+      }
+    }
+  }
+})
+
+test('a stored position is removed if the new cloud base would hide the recovery',()=>{
+  const {flight:f,tick,weather}=flightAt('ocean')
+  tick(6)
+  assert(f.checkpoint)
+  weather.config.sky='rain'
+  f.position.y=1
+  tick(.1)
+  assert.equal(f.failed,'water')
+  assert.equal(f.checkpoint,undefined)
+  f.recover()
+  assert.equal(f.simTime,0)
+  assert.equal(f.profile.length,1)
+})
+
+test('the recovery path and recent ground profile are rechecked at impact',()=>{
+  const {flight:f,tick}=flightAt('ocean')
+  tick(104)
+  assert(f.profile.length<=151)
+  assert(f.checkpoint)
+  const near=f.checkpoint.pos.clone().addScaledVector(f.checkpoint.vel,3)
+  const grid=f.obstacles=new ObstaclesGrid()
+  grid.segment([near.x-12,near.y,near.z],[near.x+12,near.y,near.z],.08)
+  f.position.y=1
+  tick(.1)
+  assert(f.failed)
+  assert.equal(f.checkpoint,undefined)
+  assert.equal(f.profile.at(-1)?.alt,1)
+  assert.equal(f.profile.at(-1)?.surface,0)
+  assert(f.profile.length<=151)
+})

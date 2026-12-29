@@ -36,7 +36,7 @@ function pfd(c:Context,f:Flight) {
   for(const side of [-1,1]){
     const x=side===-1?42:340
     c.fillStyle='#17293bd8';c.fillRect(x-32,66,64,284)
-    const value=side===-1?f.airspeed*kts:f.position.y*feet
+    const value=side===-1?f.indicatedSpeed*kts:f.position.y*feet
     const tick=side===-1?10:100
     for(let i=-4;i<=4;i++){
       const n=(Math.floor(value/tick)+i)*tick
