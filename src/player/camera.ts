@@ -193,9 +193,9 @@ export class CameraRig {
       let yaw=0,pitch=0,roll=0
       if(this.passenger){
         const sign=v==='left'?-1:1
-        this.local.set(sign*.747,.144,.276)
-        yaw=sign*1.53
-        pitch=-.223
+        this.local.set(sign*.773,.135,.342)
+        yaw=sign*1.444
+        pitch=-.194
         roll=f.bank*.15
         fov=70+extra*19
       }else if(this.cockpit){

@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Object3D, PerspectiveCamera, Vector3} from 'three'
-import {Flight, NEUTRAL} from '../src/sim/flight'
+import {Weather} from '../src/sim/weather'
+import {Flight, NEUTRAL, STEP} from '../src/sim/flight'
 import {CAMERAS, CameraRig, type View} from '../src/player/camera'
 import {mixStick} from '../src/player/controls'
 import {CALDERA} from '../src/world/terrain'
@@ -50,5 +51,27 @@ test('sight lines stay above a steep ridge when orbiting or tracking the helicop
       assert.ok(eye.y>f.surface.height(eye.x,eye.z))
       assert.ok(Number.isFinite(camera.quaternion.w))
     }
+  }
+})
+
+test('tour starts tangent to the orbit and keeps the caldera framed on the first turn',()=>{
+  const f=new Flight(terrain)
+  f.reset('orbit')
+  const body=new Object3D()
+  const w=new Weather({windSpeed:4,windFrom:232})
+  const camera=new PerspectiveCamera(44,844/390,1,140000),rig=new CameraRig(camera)
+  rig.switch('right')
+  const target=new Vector3()
+  for(let i=0;i<600;i++){
+    for(let k=0;k<4;k++){
+      w.update(STEP,f.position.x,f.position.y,f.position.z)
+      f.step(NEUTRAL,STEP,w)
+    }
+    body.position.copy(f.position);body.quaternion.copy(f.quaternion)
+    rig.update(f,body,1/30,NEUTRAL)
+    camera.updateMatrixWorld()
+    target.set(CALDERA.x,225,CALDERA.z).project(camera)
+    assert(Math.abs(f.bank)<.11)
+    assert(Math.abs(target.x)<.16&&Math.abs(target.y)<.17)
   }
 })

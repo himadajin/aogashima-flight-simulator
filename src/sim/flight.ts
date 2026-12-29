@@ -14,7 +14,7 @@ export const STARTS:Record<Start,StartPoint>={
   hachi:{label:'八丈島空港',position:[2172,90.565,-73129],heading:160,speed:0,mode:'manual',destination:'aoga'},
   ocean:{label:'青ヶ島沖 12 km',position:[321,520,-13225],heading:181.8,speed:59,mode:'cruise',destination:'aoga'},
   approach:{label:'北岸アプローチ',position:[-109,407,-2970],heading:178.2,speed:28,mode:'cruise',destination:'aoga'},
-  orbit:{label:'カルデラ遊覧',position:[2860,720,940],heading:204,speed:40,mode:'tour',destination:'aoga'},
+  orbit:{label:'カルデラ遊覧',position:[2738,714,882],heading:205,speed:40,mode:'tour',destination:'aoga'},
   aoga:{label:'青ヶ島ヘリポート',position:[-55,272.17,-1231.2],heading:346,speed:0,mode:'manual',destination:'hachi'},
   return:{label:'八丈島沖',position:[-490,655,-60900],heading:12.4,speed:56,mode:'cruise',destination:'hachi'},
 }
