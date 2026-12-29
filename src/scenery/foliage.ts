@@ -10,14 +10,17 @@ const vertex=common+`
   #include <common>
   #include <logdepthbuf_pars_vertex>
   attribute vec4 root;
-  attribute float shape;
+  attribute float shape,relief;
+  uniform float uReliefRadius;
   varying vec2 vUV;
   varying vec3 vPosition,vNorm;
   varying vec4 vMix;
   varying vec3 vTint;
   uniform float uRadius;
   void main(){
-    vec3 eye=uEye-root.xyz;
+    vec3 anchor=root.xyz;
+    anchor.y+=relief*(1.-smoothstep(.57*uReliefRadius,uReliefRadius,distance(uEye,anchor)));
+    vec3 eye=uEye-anchor;
     float dist=length(eye);
     float scale=1.-smoothstep(uRadius*.58,uRadius,dist);
     float id=floor(shape),s=fract(shape);
@@ -38,10 +41,10 @@ const vertex=common+`
     float sway=sin(uTime*2.56+dot(root.xz,vec2(.066,.051))+s*4.65);
     vec2 bend=uWind*(sway*.0021+.0027)*h*uv.y;
     vec2 rotor=root.xz-uRotor.xz;
-    float wash=uRotor.w*(1.-smoothstep(5.,23.,length(rotor)))*(1.-smoothstep(5.,32.,uRotor.y-root.y));
+    float wash=uRotor.w*(1.-smoothstep(5.,23.,length(rotor)))*(1.-smoothstep(5.,32.,uRotor.y-anchor.y));
     bend+=normalize(rotor+vec2(.0001))*(.38+.061*sway)*wash*h*uv.y*blade;
     float offset=id==1.?-.29:0.;
-    vPosition=root.xyz+right*((position.x+offset)*width)+up*h*(uv.y-.158-.4*overhead);
+    vPosition=anchor+right*((position.x+offset)*width)+up*h*(uv.y-.158-.4*overhead);
     vPosition.y+=overhead*h*.51-.22*(1.-blade)*scale;
     vPosition.xz+=bend;
     vec3 p=vPosition-uEye;
@@ -91,7 +94,7 @@ const fragment=common+shade+clouds+`
     gl_FragColor=vec4(applyClouds(col,dir,d),1.);
   }`
 
-const CHUNK=120
+const CHUNK=120,STRIDE=6
 const empty=new Float32Array()
 interface Tile {time:number;data:Float32Array;volume:T.Sphere;revision:number}
 class Grove {
@@ -113,12 +116,13 @@ class Grove {
     g.setIndex(plane.getIndex())
     g.setAttribute('position',plane.getAttribute('position'))
     g.setAttribute('uv',plane.getAttribute('uv'))
-    this.attr=new T.InstancedInterleavedBuffer(new Float32Array(count*5),5)
+    this.attr=new T.InstancedInterleavedBuffer(new Float32Array(count*STRIDE),STRIDE)
     this.attr.setUsage(T.DynamicDrawUsage)
     g.setAttribute('root',new T.InterleavedBufferAttribute(this.attr,4,0))
     g.setAttribute('shape',new T.InterleavedBufferAttribute(this.attr,1,4))
+    g.setAttribute('relief',new T.InterleavedBufferAttribute(this.attr,1,5))
     this.step=near?24:CHUNK
-    const mat=new T.ShaderMaterial({uniforms:{...w.atmo.uniforms,...w.sky.uniforms,uCanopy:{value:atlas},uRadius:this.range},vertexShader:vertex,fragmentShader:fragment})
+    const mat=new T.ShaderMaterial({uniforms:{...w.atmo.uniforms,...w.sky.uniforms,uCanopy:{value:atlas},uRadius:this.range,uReliefRadius:{value:info.field.relief.radius}},vertexShader:vertex,fragmentShader:fragment})
     this.mesh=new T.Mesh(g,mat)
     this.mesh.frustumCulled=false
     this.mesh.renderOrder=4
@@ -167,7 +171,7 @@ class Grove {
         Math.abs(field.baseAt(x+.44,z)-y)>.31||Math.abs(field.baseAt(x,z+.44)-y)>.31))continue
       low=Math.min(low,y)
       high=Math.max(high,y+h)
-      points.push(x,y,z,h,shape)
+      points.push(x,y,z,h,shape,0)
     }
     const center=new T.Vector3(x0+d/2,(low+high)/2,z0+d/2)
     return {time:this.age,revision:-1,data:points.length?new Float32Array(points):empty,
@@ -184,7 +188,7 @@ class Grove {
     }
     if(this.near&&this.info.field.at(p.x,p.z)+185<p.y){this.mesh.visible=false;this.range.value=0;return}
     const surface=this.info.field
-    const revision=surface.relief?.revision??0
+    const {revision,radius:reliefRadius}=surface.relief
     if(revision===this.revision&&p.distanceToSquared(this.last)<(this.near?.83:36)&&cam.quaternion.angleTo(this.lastQ)<.056&&radius===this.range.value)return
     this.revision=revision
     this.range.value=radius
@@ -216,10 +220,10 @@ class Grove {
     for(const block of blocks){
       const source=block.data
       if(offset+source.length>dest.length)break
-      // A tile may have been generated before the 50 cm terrain arrived.
-      // Re-anchor only nearby clumps whenever the residual cache changes.
-      if(surface.relief&&revision!==block.revision&&p.distanceTo(block.volume.center)<165+block.volume.radius){
-        for(let i=0;i<source.length;i+=5)source[i+1]=surface.at(source[i],source[i+2])
+      // Evaluate the same height correction as the land shader. Keeping
+      // base and delta separate lets roots follow the fade back to coarse LOD.
+      if(revision!==block.revision&&p.distanceTo(block.volume.center)<reliefRadius+20+block.volume.radius){
+        for(let i=0;i<source.length;i+=STRIDE)source[i+5]=surface.relief.at(source[i],source[i+2])
         block.revision=revision
       }
       dest.set(source,offset);offset+=source.length
@@ -227,7 +231,7 @@ class Grove {
     this.attr.clearUpdateRanges()
     if(offset>0)this.attr.addUpdateRange(0,offset)
     this.attr.needsUpdate=true
-    this.mesh.geometry.instanceCount=offset/5
+    this.mesh.geometry.instanceCount=offset/STRIDE
     this.mesh.visible=!!offset
     if(this.age%14===0)for(const [k,b] of this.cache)if(this.age-b.time>19)this.cache.delete(k)
   }

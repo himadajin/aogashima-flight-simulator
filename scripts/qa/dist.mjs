@@ -46,7 +46,7 @@ for(const id of ['aoga','hachi']){
   for(const [i,j] of index){
     const name=tiles+'-'+i+'-'+j
     required.push(name+'.webp')
-    if(id==='aoga')required.push(name+'.bin')
+    required.push(name+'.bin')
   }
 }
 for(const file of required)assert(files.has(file),'Missing '+file)
@@ -54,7 +54,7 @@ for(const file of files){
   if(file.endsWith('.bin')&&file!=='geo/waves.bin'){
     const decoded=gunzipSync(read(file))
     assert(decoded.byteLength>0,file)
-    if(file.startsWith('geo/detail/'))assert.equal(decoded.byteLength,1537**2,file)
+    if(file.startsWith('geo/detail/'))assert.equal(decoded.byteLength,file.includes('aoga-')?1537**2:385**2,file)
   }
   if(file.endsWith('.webp')){
     const data=read(file)

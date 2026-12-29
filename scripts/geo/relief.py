@@ -32,13 +32,13 @@ def load():
     np.save(out,h)
     return h
 
-def vertex_heights(native,i,j):
+def vertex_heights(native,i,j,n=N):
     # Each source pixel centre sits on the shared NE–SW diagonal.
     # Start from the four neighbours, then project the centre residual back
     # to its two endpoints. Never exceed their local measured envelope.
     # A three-sample overlap gives identical results on adjoining tiles.
-    row=np.arange(j*N-3,j*N+N+4).clip(1,native.shape[0]-1)[:,None]
-    col=np.arange(i*N-3,i*N+N+4).clip(1,native.shape[1]-1)
+    row=np.arange(j*n-3,j*n+n+4).clip(1,native.shape[0]-1)[:,None]
+    col=np.arange(i*n-3,i*n+n+4).clip(1,native.shape[1]-1)
     u,v,w,x=native[row-1,col-1],native[row-1,col],native[row,col-1],native[row,col]
     low=np.minimum(np.minimum(u,v),np.minimum(w,x))
     high=np.maximum(np.maximum(u,v),np.maximum(w,x))

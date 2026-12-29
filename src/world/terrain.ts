@@ -43,9 +43,9 @@ export async function fetchBinary(name:string) {
 }
 
 export class HeightField {
-  readonly relief?:Relief
+  readonly relief:Relief
   constructor(readonly spec:GridSpec, readonly data:Int16Array) {
-    if(spec.id==='aoga')this.relief=new Relief(spec)
+    this.relief=new Relief(spec)
   }
   static async load(id:Island) {
     const spec=GRIDS[id]
@@ -55,7 +55,7 @@ export class HeightField {
   /** The same two triangles as the finest visual terrain patch, including the diagonal. */
   at(x:number,z:number):number {
     const raw=this.baseAt(x,z)
-    return this.relief?.data.size&&raw>-10?raw+this.relief.at(x,z):raw
+    return this.relief.data.size&&raw>-10?raw+this.relief.at(x,z):raw
   }
   baseAt(x:number,z:number):number {
     const {spec:s,data:h}=this

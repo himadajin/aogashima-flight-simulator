@@ -2,11 +2,12 @@
 #include <logdepthbuf_pars_vertex>
 uniform sampler2D uHeight;
 uniform vec4 uRect;
+uniform float uStep,uReliefRadius;
 uniform highp sampler2DArray uFine;
 uniform vec3 uGrid0,uGrid1,uGrid2,uGrid3;
 float residual(vec2 p,vec3 region,int layer) {
- vec2 d=(p-region.xy)*2.;
- if(region.z==0.||min(d.x,d.y)<0.||max(d.x,d.y)>=1536.)return 0.;
+ vec2 d=(p-region.xy)*(4./uStep);
+ if(region.z==0.||min(d.x,d.y)<0.||max(d.x,d.y)>=float(textureSize(uFine,0).x-1))return 0.;
  float b=texelFetch(uFine,ivec3(ivec2(d),layer),0).r*255.-128.;
  return b*abs(b)/409.6;
 }
@@ -14,7 +15,6 @@ float reliefAt(vec2 p) {
  return residual(p,uGrid0,0)+residual(p,uGrid1,1)
     +residual(p,uGrid2,2)+residual(p,uGrid3,3);
 }
-uniform float uStep;
 attribute vec4 patchLoc;
 varying vec3 vWorld,vNormal;
 varying float vShadow;
@@ -40,14 +40,16 @@ float triangleHeight(vec2 point) {
 }
 void main(){
  vec2 point=patchLoc.xy+position.xz*patchLoc.z;
- float h=patchLoc.z<64.?triangleHeight(point):vertexHeight(ivec2(round((point-uRect.xy)/uStep-.5)));
+ bool fine=patchLoc.z<32.*uStep;
+ float h=fine?triangleHeight(point):vertexHeight(ivec2(round((point-uRect.xy)/uStep-.5)));
  float skirt=position.y*patchLoc.w;
  float e=uStep*max(1.,patchLoc.z/(32.*uStep)*.34);
  vec2 d=vec2(e,0.);
  vec2 tilt=vec2(sampleZ(point-d.xy)-sampleZ(point+d.xy),
                 sampleZ(point-d.yx)-sampleZ(point+d.yx));
- if(patchLoc.z<64.) {
-   float fade=1.-smoothstep(82.,144.,distance(vec3(point.x,h,point.y),uEye));
+ if(fine) {
+   float band=uReliefRadius;
+   float fade=1.-smoothstep(.57*band,band,distance(vec3(point.x,h,point.y),uEye));
    h+=reliefAt(point)*fade;
    vec2 off=vec2(patchLoc.z/32.,.0);
    vec2 close=vec2(reliefAt(point-off.xy)-reliefAt(point+off.xy),

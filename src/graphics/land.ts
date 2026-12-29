@@ -62,9 +62,11 @@ function makeTree(field:HeightField){
         if(sample>hi)hi=sample
         if(sample<lo)lo=sample
       }
-      if(hi<-3)return null
-      bounds.min.set(x,lo-8,z)
-      bounds.max.set(x+side,hi+8,z+side)
+      if(hi<-5)return null
+      // A coastal escarpment can rise above the smoothed base mesh.
+      // Bound the whole residual range before frustum and LOD decisions.
+      bounds.min.set(x,lo-40,z)
+      bounds.max.set(x+side,hi+40,z+side)
     }
     return {x,z,side,bounds,children}
   }
@@ -170,8 +172,8 @@ export class Land {
       if(!this.frustum.intersectsBox(box))return
       if(q.children.length&&d<q.side*(1.05+quality*2.65)){
         for(const sub of q.children)visit(sub)
-      }else if(q.side===64&&this.field.relief?.data.size&&d<145){
-        const pieces=d<64?4:2,step=q.side/pieces
+      }else if(q.side===N*s.step&&this.field.relief.data.size&&d<this.field.relief.radius+1){
+        const pieces=d<(s.step===2?64:144)?4:2,step=q.side/pieces
         for(let j=0;j<pieces;j++)for(let i=0;i<pieces;i++)emit(q.x+i*step,q.z+j*step,step)
       }else emit(q.x,q.z,q.side)
     }

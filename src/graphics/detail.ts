@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {dataURL,fetchBinary,type HeightField} from '../world/terrain'
-import {TILE_SIZE as SIDE,SAMPLES,reliefKey} from '../world/relief'
+import {TILE_SIZE as SIDE,reliefKey} from '../world/relief'
 
 const empty=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1)
 empty.needsUpdate=true
@@ -47,7 +47,7 @@ export class Detail {
   constructor(readonly field:HeightField){
     // A single sampler for all four residuals leaves room for the colour,
     // surface and shadow maps on WebGL 2 devices with 16 texture units.
-    const size=field.relief?SAMPLES:1, layers=field.relief?4:1
+    const size=field.relief.samples, layers=4
     this.bytes=new Uint8Array(size*size*layers)
     const a=this.array=new T.DataArrayTexture(this.bytes,size,size,layers)
     a.format=T.RedFormat
@@ -55,6 +55,7 @@ export class Detail {
     a.unpackAlignment=1
     a.needsUpdate=true
     this.uniforms.uFine={value:a}
+    this.uniforms.uReliefRadius={value:field.relief.radius}
   }
   async index(){
     if(this.loaded||performance.now()<this.retry)return
@@ -95,7 +96,7 @@ export class Detail {
     tile.reliefPending=true
     try{
       const bytes=new Uint8Array(await fetchBinary(tile.name+'.bin'))
-      this.field.relief!.set(tile.id,bytes)
+      this.field.relief.set(tile.id,bytes)
       tile.height=bytes
       this.activeGrids.add(tile)
     }catch{
@@ -103,7 +104,6 @@ export class Detail {
     }finally{tile.reliefPending=false}
   }
   private heights(eye:T.Vector3,body:T.Vector4,now:number){
-    if(!this.field.relief)return
     const s=this.spec
     for(const slot of this.grids)slot.origin.value.z=0
     // Retain the contact grid below the helicopter even in ground and photo views.
@@ -122,7 +122,7 @@ export class Detail {
           const layer=(i&1)+2*(j&1)
           const slot=this.grids[layer]
           if(slot.id!==tile.id){
-            this.bytes.set(tile.height,layer*SAMPLES*SAMPLES)
+            this.bytes.set(tile.height,layer*tile.height.length)
             this.array.addLayerUpdate(layer)
             this.array.needsUpdate=true
             slot.id=tile.id
