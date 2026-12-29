@@ -45,7 +45,7 @@ try{
    }
    for(const [name,x,z,y] of [
      ['aoga',-55,-1220,298],['aoga',670,410,530],['aoga',333,60,487],['aoga',400,-542,820],
-     ['hachi',2110,-73078,162],['hachi',105,-75540,1115],['hachi',4789,-70468,937],['hachi',1268,-73299,1564],
+     ['hachi',2110,-73078,347],['hachi',105,-75540,1115],['hachi',4789,-70468,937],['hachi',1268,-73299,1564],
    ]){
      const land=w.islands[name]
      const mat=land.mesh.material
