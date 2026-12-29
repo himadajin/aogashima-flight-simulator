@@ -186,7 +186,9 @@ export class Game {
     this.input.clear()
     this.refresh()
     if(top.focus&&!this.active){
-      document.querySelector<HTMLButtonElement>('[data-act="'+top.focus+'"]')?.focus({preventScroll:true})
+      // The title can contain a duplicate action behind the inert dialog.
+      const parent=this.current?this.overlay:this.base
+      parent.querySelector<HTMLButtonElement>('[data-act="'+top.focus+'"]')?.focus({preventScroll:true})
     }
   }
   private clearPanels(){

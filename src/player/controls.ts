@@ -109,7 +109,7 @@ export class Controls {
     if(!this.actions.active()){
       if(e.repeat&&(code==='Escape'||code==='Enter')){e.preventDefault();return}
       if(code==='Escape'){this.actions.invoke('back');e.preventDefault()}
-      else if(code==='Enter'&&!field&&!(e.target instanceof HTMLButtonElement)){
+      else if(code==='Enter'&&!field&&!(e.target instanceof HTMLButtonElement||e.target instanceof HTMLAnchorElement)){
         this.actions.invoke('accept');e.preventDefault()
       }else if(!field&&code.startsWith('Arrow')){
         this.navigate(code.slice(5).toLowerCase());e.preventDefault()
