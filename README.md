@@ -73,7 +73,14 @@ npm run check:dist
 npm run preview
 ```
 
-[公開ワークフロー](./.github/workflows/pages.yml) は `develop` へのpushでテスト、ビルド、配布データの検査を行い、`dist/` をGitHub Pagesに配信します。パスはプロジェクトのサブディレクトリを基準に解決します。地形原本や検査動画の配信はありません。
+### 変更を公開するまで
+
+1. 最新の `main` から作業ブランチを作ります。例として `git switch main` → `git pull --ff-only` → `git switch -c feat/ocean-reflections` の順に実行します。
+2. 作業ブランチをpushし、`main` 宛てにPull Requestを作成します。PRの作成・更新時に [Validate flight simulator](./.github/workflows/pages.yml) がテスト、型チェック、ビルド、配布データの検査を実行します。動作確認にはローカルの `npm run preview` を使います。
+3. 最新の `main` を取り込んでCIが通ったら、**Squash and merge** で統合します。PRのタイトルは `feat: improve ocean reflections` のように英語のConventional Commits形式で書きます。マージ後にGitHubがリモートの作業ブランチを削除します。
+4. `main` へのマージ後に同じ検査を再実行し、成功時に `dist/` をGitHub Pagesへ自動公開します。[Actionsの実行履歴](https://github.com/himadajin/aogashima-flight-simulator/actions/workflows/pages.yml)で公開結果を確認できます。手動で再公開する場合も `main` を選びます。
+
+公開URLはプロジェクトのサブディレクトリを基準に解決します。地形の原本や検査動画は配信しません。
 
 | 場所 | 内容 |
 |---|---|
