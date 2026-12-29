@@ -38,7 +38,8 @@ interface Actions {
   suspend():void
   unlock():void
 }
-interface Finger {x:number;y:number;stick?:'left'|'right';control?:HTMLElement}
+interface Tap {x:number;y:number;time:number}
+interface Finger {x:number;y:number;tap?:Tap;stick?:'left'|'right';control?:HTMLElement}
 
 /** Keyboard, pointer, two simultaneous touch sticks and a standard gamepad share one command vector. */
 export class Controls {
@@ -50,6 +51,7 @@ export class Controls {
   private device?:Device
   private gamepadIndex=-1
   private padBlocked=false
+  private recentTap?:Tap
 
   constructor(private camera:CameraRig,private actions:Actions) {
     this.use(matchMedia('(any-pointer: coarse)').matches?'touch':'keys')
@@ -58,13 +60,18 @@ export class Controls {
     window.addEventListener('visibilitychange',()=>{if(document.hidden)this.suspend()})
     window.addEventListener('blur',()=>this.suspend())
     window.addEventListener('pagehide',()=>this.suspend())
+    window.addEventListener('resize',()=>{
+      // A finger anchor belongs to the old viewport, not to the new stick centre.
+      for(const id of this.fingers.keys())this.up(id)
+      this.recentTap=undefined
+    })
     window.addEventListener('gamepaddisconnected',e=>{
       if(e.gamepad.index===this.gamepadIndex){this.suspend();this.gamepadIndex=-1}
     })
     window.addEventListener('pointerdown',e=>this.down(e))
     window.addEventListener('pointermove',e=>this.move(e))
     for(const event of ['pointerup','pointercancel','lostpointercapture'] as const){
-      window.addEventListener(event,e=>this.up(e.pointerId))
+      window.addEventListener(event,e=>this.up(e.pointerId,event==='pointerup'?e:undefined))
     }
     window.addEventListener('contextmenu',e=>{if(this.actions.active())e.preventDefault()})
     window.addEventListener('dblclick',e=>{
@@ -85,6 +92,7 @@ export class Controls {
   }
   clear(){
     this.keys.clear()
+    this.recentTap=undefined
     for(const id of this.fingers.keys())this.up(id)
     Object.assign(this.touch,NEUTRAL)
     Object.assign(this.value,NEUTRAL)
@@ -125,7 +133,7 @@ export class Controls {
     this.actions.wake()
     if(!this.actions.active())return
     const el=e.target as HTMLElement
-    if(el.closest('button,input,a,[data-panel]'))return
+    if(el.closest('button,input,a,[data-panel]')){this.recentTap=undefined;return}
     const f:Finger={x:e.clientX,y:e.clientY}
     const stick=el.closest<HTMLElement>('[data-stick]')
     if(stick){
@@ -135,6 +143,12 @@ export class Controls {
       const rect=stick.getBoundingClientRect()
       f.x=rect.left+rect.width*.5;f.y=rect.top+rect.height*.5
       stick.classList.add('engaged')
+    }else if(e.pointerType==='touch'){
+      // Some browsers suppress synthetic double clicks with touch-action:none.
+      // Only taps on open scenery qualify. Pinching cancels both candidates.
+      const other=[...this.fingers.values()].find(p=>!p.stick)
+      if(other){other.tap=undefined;this.recentTap=undefined}
+      else f.tap={x:f.x,y:f.y,time:e.timeStamp}
     }
     this.fingers.set(e.pointerId,f)
     el.setPointerCapture(e.pointerId)
@@ -148,6 +162,7 @@ export class Controls {
     if(!f)return
     this.actions.wake()
     const x=e.clientX,y=e.clientY
+    if(f.tap&&Math.hypot(f.tap.x-x,f.tap.y-y)>11){f.tap=undefined;this.recentTap=undefined}
     if(f.control){
       const radius=f.control.clientWidth*.31
       let dx=(x-f.x)/radius,dy=(y-f.y)/radius
@@ -169,9 +184,16 @@ export class Controls {
       f.x=x;f.y=y
     }
   }
-  private up(id:number){
+  private up(id:number,end?:PointerEvent){
     const f=this.fingers.get(id)
     if(!f)return
+    if(f.tap&&end&&end.timeStamp-f.tap.time<280&&Math.hypot(end.clientX-f.tap.x,end.clientY-f.tap.y)<12){
+      const last=this.recentTap
+      if(last&&end.timeStamp-last.time<360&&Math.hypot(last.x-f.tap.x,last.y-f.tap.y)<32){
+        this.camera.center()
+        this.recentTap=undefined
+      }else this.recentTap={x:f.tap.x,y:f.tap.y,time:end.timeStamp}
+    }else if(!f.stick)this.recentTap=undefined
     if(f.stick==='left'){this.touch.yaw=0;this.touch.lift=0}
     if(f.stick==='right'){this.touch.right=0;this.touch.forward=0}
     f.control?.classList.remove('engaged')
