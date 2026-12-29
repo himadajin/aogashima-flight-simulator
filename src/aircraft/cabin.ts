@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {ROWS,SEAT_X} from '../sim/load'
 import {add,box,cable,drawTexture,finish,ink,join,oval,rod} from './parts'
 import {clamp,DEG,degrees,localTime,pad} from '../sim/weather'
 import type { Flight } from '../sim/flight'
@@ -115,7 +116,7 @@ export class Cabin {
       cable(g,dash,[[s*.934,-.339,-2.53],[s*.846,.086,-2.406],[s*.689,.49,-2.269],[s*.41,.595,-2.11]],.047)
       rod(g,edge,[s*.907,-.84,-1.696],[s*.95,.542,-1.696],.047)
       this.seat(.506*s,-1.93,true)
-      for(const z of [-.977,-.12,.686])this.seat(.596*s,z)
+      for(const z of ROWS)this.seat(SEAT_X*s,z)
       const cyclic=new T.Group()
       cyclic.position.set(.509*s,-.809,-2.399)
       rod(cyclic,edge,[0,0,0],[0,.389,-.16],.023)
@@ -124,7 +125,7 @@ export class Cabin {
       oval(cyclic,ink(0xdd392b),[0,.449,-.102],[.018,.018,.017],8)
       this.controls.push(cyclic)
     }
-    for(const z of [-.977,-.12,.686]) this.seat(0,z)
+    for(const z of ROWS)this.seat(0,z)
     box(g,dash,[0,-.514,-2.963],[1.706,.742,.283],.096)
     box(g,dash,[0,-.132,-2.932],[1.695,.061,.381],.022)
     box(g,dash,[0,-.743,-2.059],[.303,.421,1.5],.038)

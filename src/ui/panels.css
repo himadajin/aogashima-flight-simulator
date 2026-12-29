@@ -65,12 +65,33 @@ input[type=range]::-moz-range-track{height:3px;background:#d5e8f158}
 #sun-handle{position:absolute;width:13px;height:13px;transform:translate(-50%,-50%);border-radius:50%;background:var(--gold);box-shadow:0 0 0 7px #ffc27a33}
 .day-arc strong{display:block;font:500 45px/1 var(--digits);text-align:center;letter-spacing:.07em}
 .day-arc input{margin-top:-14px}
-.payload{display:flex;align-items:center;justify-content:space-evenly;padding:18px 5px}
-.seats{display:grid;grid-template-columns:repeat(3,24px);gap:10px}
-.seats span{height:27px;border:1px solid #ceebff7a;border-bottom-width:4px;border-radius:4px}
-.seats .taken{background:#ffc27a40;border-color:var(--gold)}
-.payload b,.payload strong{display:block}
-.payload strong{font:500 34px var(--digits);color:var(--soft)}
+.payload{display:grid;grid-template-columns:144px minmax(0,1fr);gap:22px;align-items:center;padding:12px 0}
+.seats{display:grid;grid-template-columns:repeat(3,48px);position:relative;isolation:isolate}
+.seats:before{content:"";position:absolute;inset:-8px 0 -5px;border:1px solid #ceebff33;border-radius:40px 40px 14px 14px;z-index:-1}
+.seats button{width:48px;height:48px}
+.seats i{display:block;position:relative;width:29px;height:31px;border:1px solid #ceebff7a;border-bottom:5px solid #ceebff7a;border-radius:6px;transition:background-color .2s}
+.seats button[aria-pressed=true] i{background:#ffc27a42;border-color:currentColor}
+.seats button[aria-pressed=true] i:before{content:"";position:absolute;width:8px;height:8px;left:9px;top:10px;border-radius:50%;background:currentColor}
+.seats button:hover i{border-color:currentColor}
+.load-data{min-width:0}
+#load-summary{display:flex;align-items:center;gap:4px;justify-content:space-between}
+.payload-weight span,.balance,.seat-reset{display:flex;align-items:center;gap:7px;font-size:12px}
+.payload-weight .icon,.seat-reset .icon{width:16px;height:16px}
+.payload-weight strong{display:block;font:500 25px var(--digits);margin-top:4px;white-space:nowrap}
+.balance{flex-direction:column;gap:0;letter-spacing:.11em;color:var(--soft);font-size:10px}
+.balance svg{width:52px}
+.seat-reset{min-height:48px;color:var(--soft);margin-left:auto}
+.load-data .range{margin-top:9px;font-size:12px}
+@media(max-height:570px) and (orientation:landscape){
+ .payload{padding:2px 8px}
+ .load-data .range{margin-top:0}
+ .balance svg{width:43px}
+}
+@media(orientation:portrait) and (max-width:429px){
+ .payload{grid-template-columns:1fr;gap:10px;padding:15px 6px 0}
+ .seats{justify-self:center}
+ .load-data .range{margin-top:0}
+}
 .map-box{position:relative;width:100%;height:clamp(332px,54vh,444px)}
 .map-box>svg{position:absolute;left:46%;transform:translateX(-46%);width:auto;max-width:100%;height:100%;display:block}
 .spot{position:absolute;top:var(--place-y);left:47.5%;width:52.5%;height:14.7%;min-height:48px;transform:translateY(-50%);
@@ -99,7 +120,7 @@ input[type=range]::-moz-range-track{height:3px;background:#d5e8f158}
 .mappings kbd{padding:2px 7px;background:#a1c4d916}
 .legend{display:flex;align-items:center;gap:12px;font-size:12px;padding-block:6px}
 .legend span:nth-child(3){color:var(--ice)}
-.attribution a{display:flex;gap:6px;align-items:center;min-height:43px;text-decoration:none;color:var(--ice);font-size:13px;line-height:1.6}
+.attribution a{display:flex;gap:6px;align-items:center;min-height:48px;text-decoration:none;color:var(--ice);font-size:13px;line-height:1.6}
 .attribution a .icon{width:15px;height:15px}
 .attribution p{font-size:12px;line-height:1.85;margin-block:6px;color:#cedde6;letter-spacing:.03em;overflow-wrap:anywhere}
 .attribution h3{color:var(--light);font-size:14px;margin-bottom:2px}
@@ -157,6 +178,7 @@ body:has(#approach:not([hidden])) #toast{
 @media(max-height:570px) and (orientation:landscape){
  .surround{padding-top:max(2vh,env(safe-area-inset-top));padding-bottom:max(2vh,env(safe-area-inset-bottom))}
  [data-panel]{max-height:100%}
+ [data-panel=payload]{width:min(412px,100%)}
  [data-panel=cameras]{width:min(456px,100%)}
  [data-panel=cameras] .panel-body{display:grid;grid-template-columns:minmax(230px,1fr) 90px;column-gap:14px;padding:1px 0}
  [data-panel=cameras] .segments{flex-direction:column;justify-content:center}

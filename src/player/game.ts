@@ -3,6 +3,7 @@ import {FrameBudget} from './budget'
 import {Aircraft} from '../aircraft/aircraft'
 import type {World} from '../graphics/world'
 import {Flight, NEUTRAL, STEP, type Assist, type ControlMode, type Start} from '../sim/flight'
+import {FUEL,STANDARD_SEATS} from '../sim/load'
 import {clamp, localTime, skies, Weather, type Conditions, type Sky} from '../sim/weather'
 import {CameraRig, CAMERAS, CYCLE, showcase, type View} from './camera'
 import {PassengerApproach} from './passenger'
@@ -10,12 +11,12 @@ import {Controls} from './controls'
 import {readOptions, save, type Preferences} from './options'
 import {Soundscape} from './sound'
 import {instruments,photoHUD,HUD,MODES} from '../ui/hud'
-import {panel, HEADINGS, hours, solarPosition, type HelpTab,type Panel} from '../ui/panels'
+import {panel, HEADINGS, hours, solarPosition,loadSummary, type HelpTab,type Panel} from '../ui/panels'
 import {ico, type Icon} from '../ui/symbols'
 import {title} from '../ui/title'
 
 type Screen='title'|'flight'|'photo'
-type Dialog={id:Panel;previous:Conditions;start:Start;passengers:number;focus:string}
+type Dialog={id:Panel;previous:Conditions;start:Start;seats:number;fuel:number;focus:string}
 const speeds:Record<Preferences['graphics'],number>={low:.08,medium:.53,high:1,auto:.82}
 
 export class Game {
@@ -77,7 +78,7 @@ export class Game {
       const el=(e.target as Element).closest<HTMLElement>('[data-act]')
       if(!el||el.matches(':disabled'))return
       const action=el.dataset.act!
-      if(el.tagName==='BUTTON'&&document.body.dataset.device!=='pad')el.blur()
+      if(el.tagName==='BUTTON'&&e.detail>0&&document.body.dataset.device!=='pad')el.blur()
       this.action(action)
     })
     ui.addEventListener('input',e=>this.slider(e.target as HTMLInputElement))
@@ -112,7 +113,8 @@ export class Game {
   private settings(updateSize=false){
     const p=this.p
     this.f.assist=p.assist
-    this.f.passengers=p.passengers
+    this.f.seats=p.seats
+    this.f.initialFuel=p.fuel
     this.rig.returnToCenter=p.autoCenter
     this.rig.reducedMotion=p.reducedMotion
     document.body.dataset.motion=p.reducedMotion?'low':'normal'
@@ -165,7 +167,7 @@ export class Game {
     this.input.clear()
     if(id==='controls')this.help=({pad:'pad',touch:'touch',keys:'keys'} as const)[document.body.dataset.device as HelpTab]??'keys'
     const a=document.activeElement
-    this.panels.push({id,previous:{...this.w.config},start:this.p.departure,passengers:this.p.passengers,
+    this.panels.push({id,previous:{...this.w.config},start:this.p.departure,seats:this.p.seats,fuel:this.p.fuel,
       focus:a instanceof HTMLElement?a.dataset.act??'':''})
     this.refresh()
   }
@@ -175,7 +177,7 @@ export class Game {
     if(!confirm){
       if(['wind','weather','time'].includes(top.id))this.setWeather(top.previous)
       if(top.id==='locations')this.p.departure=top.start
-      if(top.id==='payload')this.p.passengers=top.passengers
+      if(top.id==='payload'){this.p.seats=top.seats;this.p.fuel=top.fuel}
     }else if(['wind','weather','time'].includes(top.id)&&this.current!=='weather'){
       this.p.weather={...this.w.config}
     }
@@ -285,11 +287,10 @@ export class Game {
     else if(setting==='windFrom'){
       this.setWeather({windFrom:n});out(n+'°')
       document.getElementById('wind-arrow')!.setAttribute('transform','rotate('+n+' 90 90)')
-    }else if(setting==='passengers'){
-      this.p.passengers=this.f.passengers=n
-      out(n+' 名')
-      document.getElementById('total')!.textContent=(this.f.frame.emptyKg+720+82*n).toLocaleString('en-US')+' kg'
-      this.overlay.querySelectorAll('.seats span').forEach((seat,i)=>seat.classList.toggle('taken',i<n))
+    }else if(setting==='fuel'){
+      this.p.fuel=n
+      out(n+' kg')
+      document.getElementById('load-summary')!.innerHTML=loadSummary(this.p,this.f)
     }else if(setting==='volume'){
       this.p.volume=n
       if(n>0){this.p.muted=false;this.unlock()}
@@ -329,6 +330,11 @@ export class Game {
     else if(Object.hasOwn(HEADINGS,action))this.open(action as Panel)
     else if(family==='device'){this.help=arg as HelpTab;this.refresh()}
     else if(family==='start'){p.departure=arg as Start;this.refresh()}
+    else if(family==='seat'){
+      if(arg==='reset'){p.seats=STANDARD_SEATS;p.fuel=FUEL.standard}
+      else p.seats^=1<<Number(arg)
+      this.refresh()
+    }
     else if(family==='sky'){
       const sky=arg as Sky
       this.setWeather({sky,windSpeed:skies[sky].wind})

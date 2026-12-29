@@ -1,4 +1,5 @@
 import {waterline} from './ocean'
+import {cabinLoad,FUEL,pitchArm,rollArm,STANDARD_SEATS,standardSeats} from './load'
 import { Euler, Quaternion, Vector3 } from 'three'
 import { AW139, type Airframe } from './airframe'
 import {clamp, damp, DEG, lerp, PI2, smoothstep, wrapAngle, type Weather} from './weather'
@@ -106,8 +107,12 @@ export class Flight {
   assist:Assist='standard'
   destination:Island='aoga'
   start:Start='ocean'
-  passengers=5
-  fuel=720
+  seats=STANDARD_SEATS
+  get passengers(){return cabinLoad(this.seats).count}
+  set passengers(n:number){this.seats=standardSeats(n)}
+  initialFuel=FUEL.standard
+  fuel=FUEL.standard
+  readonly balance=new Vector3()
   mass=5560
   pitch=0
   bank=0
@@ -176,7 +181,7 @@ export class Flight {
     this.gearDown=g||start==='approach'
     this.gear=this.gearDown?1:0
     this.grounded=g
-    this.fuel=720
+    this.fuel=this.initialFuel
     this.simTime=0
     this.totalDistance=0
     this.checkpoint=undefined
@@ -264,7 +269,8 @@ export class Flight {
     this.lastQuaternion.copy(this.quaternion)
     this.simTime+=dt
     this.impact*=Math.exp(-6.8*dt)
-    this.mass=this.frame.emptyKg+this.passengers*82+this.fuel
+    this.mass=this.frame.emptyKg+cabinLoad(this.seats).kg+this.fuel
+    this.balance.set(rollArm(this.seats,this.mass),0,pitchArm(this.seats,this.fuel,this.mass))
     this.inertia.copy(this.frame.inertia).multiplyScalar(this.mass/5550)
     this.throttle=damp(this.throttle,this.engine?1:0,this.engine?.65:.4,dt)
     const rpmTarget=Math.sqrt(this.throttle)*clamp(1.012-(this.collective-.65)*.024,.96,1)
@@ -453,11 +459,11 @@ export class Flight {
     // Cyclic servo moments, yaw damping, power change and small CG offset for payload.
     const pitchError=this.pitchDemand-this.pitch, bankError=this.bankDemand-this.bank
     const motor=this.rotorRPM**2
-    const arm=(this.passengers-5)*.005+(this.fuel-720)*.00003
+    const untrimmed=thrust*(assisted?.24:1)
     this.moment.set(
-      (pitchError*23-this.omega.x*8.6)*14200* motor+arm*thrust*(assisted?.24:1),
+      (pitchError*23-this.omega.x*8.6)*14200*motor+this.balance.z*untrimmed,
       ((-this.yawDemand-this.omega.y)*5.5+powerRate*antiTorque-lateral*.19)*17300*motor,
-      (-bankError*28-this.omega.z*9.3)*5400*motor
+      (-bankError*28-this.omega.z*9.3)*5400*motor-this.balance.x*untrimmed
     )
     this.moment.addScaledVector(this.omega,-1650)
     // Fuel is a mass input, not a timer. A small reserve is replenished automatically.
@@ -495,7 +501,9 @@ export class Flight {
       const friction=Math.min(normal*.74/Math.max(.01,Math.hypot(v.x,v.z)),7200)
       const force=this.groundForce.set(-v.x*friction,normal,-v.z*friction)
       this.airForce.add(force)
-      this.moment.add(this.tmp.crossVectors(offset,force).applyQuaternion(this.invQ))
+      // Vertical and braking reactions act about the loaded centre of mass.
+      this.tmp.copy(leg).sub(this.balance)
+      this.moment.add(this.tmp.cross(force.applyQuaternion(this.invQ)))
     }
     if(contacts>0&&this.prevContacts===0&&this.simTime-this.lastTouch>.55){
       this.impact=clamp(.09+impact*.29,.10,1)

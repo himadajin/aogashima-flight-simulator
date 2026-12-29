@@ -6,7 +6,7 @@ import {chromium} from 'playwright-core'
 
 const url=process.argv[2]??'http://127.0.0.1:5189/aogashima-flight-simulator/'
 const out='.cache/qa/layout'
-const sizes=[[320,568],[360,740],[390,844],[430,932],[568,320],[640,360],[720,360],[844,390],[932,430],[768,1024],[1024,768],[1366,768]]
+const sizes=[[320,568],[360,740],[375,667],[390,844],[430,932],[568,320],[640,360],[667,375],[720,360],[812,375],[844,390],[932,430],[768,1024],[1024,768],[1366,768]]
 await mkdir(out,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',args:['--enable-webgl']})
 const issues=[],small=[],checked=[]
@@ -34,14 +34,14 @@ try{
         const heading=root.querySelector('h2')
         if(heading&&box(heading).height>44)overflow.push('wrapped heading')
         const seen=new Set()
-        for(const el of root.querySelectorAll('button,input,[data-stick],.readout,.direction,.wordmark')){
+        for(const el of root.querySelectorAll('button,a[href],input,[data-stick],.readout,.direction,.wordmark')){
           const r=box(el)
           if(!r.width||!r.height||getComputedStyle(el).visibility==='hidden')continue
           if(el.closest('#hud.quiet.passenger,#hud.quiet.observer'))continue
-          let key=el.dataset.act||el.dataset.input||el.dataset.stick||el.className
+          let key=el.dataset.act||el.dataset.input||el.dataset.stick||el.getAttribute('href')||el.className
           if(seen.has(key))key+='-2'
           seen.add(key)
-          const interactive=el.matches('button,input,[data-stick]')
+          const interactive=el.matches('button,a[href],input,[data-stick]')
           if(r.left< -1||r.right>innerWidth+1||(!el.closest('.panel-body')&&(r.top< -1||r.bottom>innerHeight+1)))
             overflow.push([key,Math.round(r.left),Math.round(r.right),Math.round(r.bottom)])
           if(interactive&&Math.min(r.width,r.height)<47.9)tiny.push([key,Math.round(r.width),Math.round(r.height)])
@@ -66,12 +66,38 @@ try{
     }
   }
   await check('title')
+  await tap('payload')
+  await check('payload')
+  await tap('back')
+  for(const panel of ['controls','wind','options','credits']){
+    await tap(panel)
+    await check(panel)
+    if(panel==='controls'){
+      for(const input of ['keys','pad']){
+        await tap('device-'+input)
+        await check('controls-'+input)
+      }
+    }
+    await tap('back')
+  }
   await tap('locations')
   await check('locations')
   await tap('start-ocean')
   await tap('apply')
   await tap('depart')
   await check('flight')
+  await tap('back')
+  await check('pause')
+  await tap('restart')
+  await check('restart')
+  await tap('back')
+  await tap('quit')
+  await check('quit')
+  await tap('back')
+  await tap('resume')
+  await tap('assist')
+  await check('assist')
+  await tap('back')
   await tap('map')
   await check('map')
   await tap('back')

@@ -1,4 +1,5 @@
 import {chartPosition,insets} from './chart'
+import {cabinLoad,FUEL,pitchArm,rollArm} from '../sim/load'
 import {CAMERAS,type View} from '../player/camera'
 import {GRAPHICS,ASSIST,type Preferences} from '../player/options'
 import {STARTS,TOUR,type ControlMode, type Flight, type Start} from '../sim/flight'
@@ -64,6 +65,31 @@ function chart(f:Flight,spot:Start,live:boolean){
       data-act="${live?'destination':'start'}-${id}" aria-pressed="${live?f.destination===id:spot===id}">
       <b>${STARTS[id].label}</b><span>${live?(f.destination===id?'目的地':'目的地にする'):subtitles[id]}</span></button>`).join('')}
     ${live?`<div class="map-distance"><b>${distance(f.range)}</b><span>${pad(Math.round(degrees(f.bearing))%360,3)}°</span></div>`:''}
+  </div>`
+}
+export function loadSummary(p:Preferences,f:Flight){
+  const load=cabinLoad(p.seats),mass=f.frame.emptyKg+load.kg+p.fuel
+  const x=rollArm(p.seats,mass),z=pitchArm(p.seats,p.fuel,mass)
+  return `<div class="payload-weight"><span>${ico('Users')} ${load.count} / 9</span>
+      <strong id="total">${mass.toLocaleString('en-US')} kg</strong></div>
+    <span class="balance" aria-label="重心位置"><svg viewBox="-32 -32 64 64" aria-hidden="true">
+      <g fill="none" stroke="#d1effaac" stroke-width=".8"><circle r="27"/>
+        <circle r="13" stroke-dasharray="2 3"/><path d="M-30 0H30M0-28V30m-4-54 4-5 4 5"/></g>
+      <circle cx="${x*520}" cy="${z*270}" r="4" fill="#ffc27a" stroke="#092235" stroke-width="1.5"/>
+    </svg>重心</span>`
+}
+function payload(p:Preferences,f:Flight){
+  const labels=['左','中央','右']
+  return `<div class="payload">
+    <div class="seats" role="group" aria-label="客席の配置">
+      ${Array.from({length:9},(_,i)=>`<button data-act="seat-${i}" aria-pressed="${!!(p.seats&(1<<i))}"
+        aria-label="${Math.floor(i/3)+1}列目 ${labels[i%3]}席"><i></i></button>`).join('')}
+    </div>
+    <div class="load-data">
+      <div id="load-summary" aria-live="polite">${loadSummary(p,f)}</div>
+      ${range('fuel','燃料',FUEL.min,FUEL.max,FUEL.step,p.fuel,' kg')}
+      <button class="seat-reset" data-act="seat-reset">${ico('RotateCcw')} 標準に戻す</button>
+    </div>
   </div>`
 }
 function windDial(w:Conditions){
@@ -204,10 +230,7 @@ function content(id:Panel,p:Preferences,w:Conditions,f:Flight,view:View,tab:Help
     case 'wind':return windDial(w)
     case 'time':return sundial(w)
     case 'controls':return howTo(tab)
-    case 'payload':return `<div class="payload">
-       <div class="seats">${Array.from({length:9},(_,i)=>`<span class="${i<p.passengers?'taken':''}"></span>`).join('')}</div>
-       <div><b>AW139</b><strong id="total">${(f.frame.emptyKg+720+82*p.passengers).toLocaleString('en-US')} kg</strong></div></div>`+
-        range('passengers','乗客',0,9,1,p.passengers,' 名')
+    case 'payload':return payload(p,f)
     case 'options':return '<h3>描画品質</h3>'+options('quality',GRAPHICS,p.graphics)+'<h3>操縦補正</h3>'+options('response',ASSIST,p.assist)+
       '<h3>単位</h3>'+options('metric',{'0':'kt  /  ft','1':'km/h  /  m'},Number(p.metric))+
       range('volume','音量',0,100,1,p.volume,'%')+toggle('mute','サウンド',!p.muted)+

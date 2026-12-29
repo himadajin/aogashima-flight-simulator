@@ -2,6 +2,7 @@ import {ico,iconButton,mark,skyIcon} from './symbols'
 import type {Preferences} from '../player/options'
 import {localTime,skies} from '../sim/weather'
 import {STARTS} from '../sim/flight'
+import {cabinLoad} from '../sim/load'
 
 export function title(p:Preferences){
   const w=p.weather,spot=STARTS[p.departure],north=spot.destination==='hachi'
@@ -37,7 +38,7 @@ export function title(p:Preferences){
         <button class="go" data-act="depart">フライト開始 ${ico('ChevronsRight')}</button>
       </div>
       <div class="under">
-        <button class="machine" data-act="payload">${ico('Helicopter')} <span>AW139</span><i></i>${ico('Users')}<span>${p.passengers}</span>${ico('ChevronRight')}</button>
+        <button class="machine" data-act="payload" aria-label="搭乗設定 AW139 乗客${cabinLoad(p.seats).count}名">${ico('Helicopter')} <span>AW139</span><i></i>${ico('Users')}<span>${cabinLoad(p.seats).count}</span>${ico('ChevronRight')}</button>
         <button class="sources" data-act="credits">${ico('Info')} クレジット</button>
       </div>
     </div>`
