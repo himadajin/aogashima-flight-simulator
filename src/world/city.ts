@@ -30,7 +30,8 @@ export function placeBuildings(field:HeightField,rows:number[][],obstacles:Obsta
   for(let i=0;i<rows.length;i++){
     const row=rows[i]
     const mast=field.spec.id==='aoga'&&i===237
-    const h=mast?5.25:row[0]*.1
+    const roofOnly=field.spec.id==='hachi'&&i===2346
+    const h=mast?5.25:roofOnly?4.43:row[0]*.1
     const corners:GroundPoint[]=[]
     let x=0,z=0,low=Infinity
     const elevations=[]
@@ -43,7 +44,12 @@ export function placeBuildings(field:HeightField,rows:number[][],obstacles:Obsta
       corners.push([px,pz])
     }
     x/=corners.length;z/=corners.length
-    if(field.spec.id==='hachi'&&AIRPORT_MODELS.has(i)&&Math.hypot(x-2110,z+73075)<240)continue
+    if(field.spec.id==='hachi'){
+      if(AIRPORT_MODELS.has(i)&&Math.hypot(x-2110,z+73075)<240)continue
+      // Replaced by the lattice supports and spherical radomes, and one stack.
+      if((i===1487||i===1489)&&Math.hypot(x-5050,z+69028)<24)continue
+      if(i===5858&&Math.hypot(x-1655,z+73666)<4)continue
+    }
     const center=field.at(x,z)
     elevations.sort((a,b)=>a-b)
     const median=elevations[Math.floor(elevations.length/2)]
@@ -55,7 +61,7 @@ export function placeBuildings(field:HeightField,rows:number[][],obstacles:Obsta
     obstacles.add(corners,bottom,top)
     const edge=(a:GroundPoint,b:GroundPoint)=>Math.hypot(a[0]-b[0],a[1]-b[1])
     const w=edge(corners[0],corners[1]),l=edge(corners[1],corners[2])
-    const gable=corners.length===4&&w>3&&l>3&&Math.max(w,l)<28&&h<10.9&&(i*271%319)<274
+    const gable=!roofOnly&&corners.length===4&&w>3&&l>3&&Math.max(w,l)<28&&h<10.9&&(i*271%319)<274
     const rise=profiles?profiles[i][1]*.01:gable?Math.min(h*.269,Math.max(.68,Math.min(w,l)*.16)):0
     const n=i*3
     const paint=colors?(colors[n]<<16)|(colors[n+1]<<8)|colors[n+2]:undefined

@@ -18,7 +18,7 @@ for(const field of [terrain.aoga,terrain.hachi]){
   const cover=new Cover(field,data(id+'-cover'),buildings)
   const origin=id==='aoga'?HELIPORT:AIRPORT
   test(id+' foundations overlap the ground and do not obstruct the landing site',()=>{
-    assert.equal(obstacles.count,id==='aoga'?450:9025)
+    assert.equal(obstacles.count,id==='aoga'?450:9022)
     assert.equal(obstacles.hits(origin.x,origin.y+2,origin.z,7),false)
     for(const b of buildings){
       assert.ok(b.height>=2&&b.bottom<b.ground&&b.top>b.ground)

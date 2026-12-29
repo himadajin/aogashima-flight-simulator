@@ -5,6 +5,7 @@ import {Rain} from './rain'
 import * as T from 'three'
 import {Coast} from '../scenery/shore'
 import {port} from '../scenery/port'
+import {hachijoLandmarks} from '../scenery/hachijo'
 import {radioMast} from '../scenery/mast'
 import {airfields} from '../scenery/airfields'
 import type {Site} from '../scenery/site'
@@ -103,7 +104,7 @@ export class World {
     this.scene.add(this.lamps)
     this.fittings=new Fittings(this,buildings)
     this.scene.add(this.fittings.group)
-    this.sites=[...airfields(this),radioMast(this),port(this),...communities(this)]
+    this.sites=[...airfields(this),radioMast(this),port(this),...communities(this),...hachijoLandmarks(this)]
     for(const s of this.sites){
       this.scene.add(s.root)
       shade.capture(s.fixed)

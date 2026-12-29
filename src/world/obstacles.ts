@@ -54,6 +54,10 @@ function touchesDisc(s:Structure,c:Vec,n:Vec,r:number){
     const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2]
     const offset=x*n.x+y*n.y+z*n.z,slope=dx*n.x+dy*n.y+dz*n.z
     const pad=s.cable.r+.115
+    if(dx===0&&dy===0&&dz===0){
+      const radial=Math.sqrt(Math.max(0,x*x+y*y+z*z-offset*offset))
+      return offset**2+Math.max(0,radial-r)**2<=pad**2
+    }
     // Clip the actual segment to a thin slab around the rotor plane. A long
     // oblique wire may cross the plane far from its nearest point to the hub.
     let low=0,high=1

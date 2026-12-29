@@ -53,3 +53,14 @@ test('the vertical tail plane clips a wall without its hub entering it',()=>{
   assert.ok(!grid.disc(center,normal,1.02))
   assert.ok(!grid.disc({...center,x:48.3},normal,1.2))
 })
+
+test('a rotor disc grazes a round dome near the equator but clears its shoulder',()=>{
+  const grid=new ObstaclesGrid()
+  grid.segment([0,354,0],[0,354,0],5.58)
+  const axis={x:0,y:1,z:0}
+  assert(grid.disc({x:12.42,y:354,z:0},axis,6.9))
+  assert(grid.disc({x:6.87,y:359.65,z:0},axis,6.9))
+  assert(!grid.disc({x:12.42,y:359.65,z:0},axis,6.9))
+  assert(!grid.disc({x:0,y:359.73,z:0},axis,6.9))
+  assert(grid.disc({x:5.5,y:359,z:0},{x:1,y:0,z:0},6.9))
+})
