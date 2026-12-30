@@ -1,6 +1,6 @@
 # 青ヶ島の地形と検証
 
-[遊び方](../README.md) · [地形の出典と変換](./sources.md) · [飛行・表示の検証](./verification.md)
+[遊び方](../README.md) · [地形の出典と変換](./sources.md) · [飛行・表示の検証](../scripts/qa/README.md)
 
 ## 地形と接地判定
 
@@ -70,7 +70,7 @@ node --import tsx scripts/qa/elevations.ts
 .venv/bin/python scripts/geo/verify.py
 ```
 
-撮影だけなら同梱データで実行できる。[検証手順](./verification.md)に従って開発サーバーをポート5188で起動し、別のターミナルで実行する。最後の動画コマンドにはFFmpegが必要。
+撮影だけなら同梱データで実行できる。[検証手順](../scripts/qa/README.md)に従って開発サーバーをポート5188で起動し、別のターミナルで実行する。最後の動画コマンドにはFFmpegが必要。
 
 ```sh
 node scripts/qa/capture.mjs sectors
