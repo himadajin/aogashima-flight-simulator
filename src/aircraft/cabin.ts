@@ -54,7 +54,7 @@ function pfd(c:Context,f:Flight) {
   label(c,'IAS',42,22,16,'#91f6fb')
   label(c,f.mode.toUpperCase(),191,22,16,'#89f7b0')
   label(c,'ALT',338,22,16,'#91f6fb')
-  label(c,'RA  '+Math.max(0,Math.round((f.agl-1.68)*feet)),191,417,21,yellow)
+  label(c,'RA  '+Math.max(0,Math.round((f.agl-f.frame.datumHeightM.radioAltimeter)*feet)),191,417,21,yellow)
 }
 function navigation(c:Context,f:Flight,w:Weather){
   c.save()
@@ -82,7 +82,7 @@ function navigation(c:Context,f:Flight,w:Weather){
   label(c,f.destination==='aoga'?'AOGASHIMA':'HACHIJO',13,388,18,'#cfaff2','left')
   label(c,(f.range/1000).toFixed(1)+' KM',370,388,18,'#cfaff2','right')
   label(c,'FUEL '+Math.round(f.fuel)+' KG',12,425,17,'#96e2ec','left')
-  label(c,'NR '+Math.round(f.rotorRPM*100)+'%',369,425,17,'#96e2ec','right')
+  label(c,'NR '+Math.round(f.rotorSpeedRatio*100)+'%',369,425,17,'#96e2ec','right')
 }
 export class Cabin {
   readonly root=new T.Group()

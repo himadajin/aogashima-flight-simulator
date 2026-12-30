@@ -4,12 +4,13 @@ import { Vector3 } from 'three'
 export interface Airframe {
   id:string
   rotor:number
-  rpm:number
+  rpm:number // rated main rotor speed
   emptyKg:number
   maxForce:number
   inertia:Vector3
   dragArea:Vector3
   feet:Vector3[]
+  datumHeightM:{spawn:number;landingTarget:number;hud:number;radioAltimeter:number}
   belly:number
   rotorHub:Vector3
   tail:Vector3
@@ -26,6 +27,9 @@ export const AW139:Airframe={
   inertia:new Vector3(14200,17300,5400),
   dragArea:new Vector3(13,15,3.7),
   feet:[new Vector3(0,-1.71,-2.72),new Vector3(-1.23,-1.71,1.24),new Vector3(1.23,-1.71,1.24)],
+  // Datum above the landing surface at spawn, the commanded touchdown
+  // height and the independent zero offsets used by each display.
+  datumHeightM:{spawn:1.674,landingTarget:1.65,hud:1.67,radioAltimeter:1.68},
   belly:1.03,
   rotorHub:new Vector3(0,2.28,0),
   tail:new Vector3(-.356,1.988,8.56),

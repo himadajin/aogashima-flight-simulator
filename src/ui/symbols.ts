@@ -1,3 +1,4 @@
+import type {Action} from '../player/actions'
 import {
   Volume2, VolumeX, Gamepad2, Settings2, Maximize, Minimize, Info, Map, MapPin, Navigation2, Wind, Sun,
   Sunrise, Sunset, Moon, CloudSun, Cloud, Cloudy, CloudRain, CloudFog, CloudMoon,
@@ -31,7 +32,7 @@ export function ico(name:Icon){
   cache.set(name,text)
   return text
 }
-export function iconButton(action:string,label:string,icon:Icon,cls=''){
+export function iconButton(action:Action,label:string,icon:Icon,cls=''){
   return '<button class="glyph '+cls+'" aria-label="'+label+'" title="'+label+'" data-act="'+action+'">'+ico(icon)+'</button>'
 }
 export function skyIcon(name:Sky,hour:number):Icon{

@@ -9,14 +9,24 @@ export type ControlMode='manual'|'hover'|'cruise'|'tour'|'route'
 export type Start='ocean'|'aoga'|'hachi'|'approach'|'orbit'|'return'
 export type Failure='water'|'impact'|'rotor'|'hull'|'obstacle'
 export type Assist='relaxed'|'standard'|'direct'
-export type StartPoint={label:string,position:[number,number,number],heading:number,speed:number,mode:ControlMode,destination:Island}
+// Start IDs are persisted in preferences. A departure selects a position,
+// initial flight mode and destination, each of which may change independently.
+export type StartPoint={
+  label:string
+  distanceLabel?:string
+  position:[number,number,number] // east, altitude, south (m)
+  headingDeg:number
+  speedMps:number
+  mode:ControlMode
+  destination:Island
+}
 export const STARTS:Record<Start,StartPoint>={
-  hachi:{label:'八丈島空港',position:[2172,90.565,-73129],heading:160,speed:0,mode:'manual',destination:'aoga'},
-  ocean:{label:'青ヶ島沖 12 km',position:[321,520,-13225],heading:181.8,speed:59,mode:'cruise',destination:'aoga'},
-  approach:{label:'北岸アプローチ',position:[-109,407,-2970],heading:178.2,speed:28,mode:'cruise',destination:'aoga'},
-  orbit:{label:'カルデラ遊覧',position:[2738,714,882],heading:205,speed:40,mode:'tour',destination:'aoga'},
-  aoga:{label:'青ヶ島ヘリポート',position:[-55,272.17,-1231.2],heading:346,speed:0,mode:'manual',destination:'hachi'},
-  return:{label:'八丈島沖',position:[-490,655,-60900],heading:12.4,speed:56,mode:'cruise',destination:'hachi'},
+  hachi:{label:'八丈島空港',position:[2172,90.565,-73129],headingDeg:160,speedMps:0,mode:'manual',destination:'aoga'},
+  ocean:{label:'青ヶ島沖',distanceLabel:'12 km',position:[321,520,-13225],headingDeg:181.8,speedMps:59,mode:'cruise',destination:'aoga'},
+  approach:{label:'北岸アプローチ',position:[-109,407,-2970],headingDeg:178.2,speedMps:28,mode:'cruise',destination:'aoga'},
+  orbit:{label:'カルデラ遊覧',position:[2738,714,882],headingDeg:205,speedMps:40,mode:'tour',destination:'aoga'},
+  aoga:{label:'青ヶ島ヘリポート',position:[-55,272.17,-1231.2],headingDeg:346,speedMps:0,mode:'manual',destination:'hachi'},
+  return:{label:'八丈島沖',position:[-490,655,-60900],headingDeg:12.4,speedMps:56,mode:'cruise',destination:'hachi'},
 }
 
 export interface Input {
@@ -116,14 +126,16 @@ export class Flight {
   mass=5560
   pitch=0
   bank=0
-  heading=0
+  heading=0 // radians, clockwise from north
   airspeed=0
   groundSpeed=0
-  agl=0
+  agl=0 // metres from the airframe datum to terrain or sea level
   verticalRate=0
   collective=1
   liftEfficiency=1
-  rotorRPM=1
+  rotorSpeedRatio=1 // 1 = rated revolutions per minute (frame.rpm)
+  /** Normalized speed retained for renderers and recording scripts. */
+  get rotorRPM(){return this.rotorSpeedRatio}
   rotorAngle=0
   gear=1
   gearDown=true
@@ -162,22 +174,22 @@ export class Flight {
 
   reset(start:Start){
     const spec=STARTS[start]
-    const g=spec.speed===0
+    const g=spec.speedMps===0
     this.start=start
     this.destination=spec.destination
     this.position.fromArray(spec.position)
-    if(g)this.position.y=this.surface.height(this.position.x,this.position.z)+1.674
-    this.heading=spec.heading*DEG
-    this.velocity.set(Math.sin(this.heading)*spec.speed,0,-Math.cos(this.heading)*spec.speed)
+    if(g)this.position.y=this.surface.height(this.position.x,this.position.z)+this.frame.datumHeightM.spawn
+    this.heading=spec.headingDeg*DEG
+    this.velocity.set(Math.sin(this.heading)*spec.speedMps,0,-Math.cos(this.heading)*spec.speedMps)
     this.airSpeedReset()
-    this.pitch=-Math.atan(.00004*spec.speed*spec.speed)
+    this.pitch=-Math.atan(.00004*spec.speedMps*spec.speedMps)
     this.bank=0
     this.quaternion.setFromEuler(TURN.set(this.pitch,-this.heading,0))
     this.omega.set(0,0,0)
-    this.collective=g?.49:1-.087*smoothstep(spec.speed,4,23)
+    this.collective=g?.49:1-.087*smoothstep(spec.speedMps,4,23)
     this.previousCollective=this.collective
     this.engine=true
-    this.rotorRPM=1
+    this.rotorSpeedRatio=1
     this.gearDown=g||start==='approach'
     this.gear=this.gearDown?1:0
     this.grounded=g
@@ -230,7 +242,7 @@ export class Flight {
     this.grounded=s.grounded
     this.fuel=s.fuel
     this.engine=true
-    this.rotorRPM=1
+    this.rotorSpeedRatio=1
     this.resetMotion(s.grounded?'manual':'cruise')
   }
   setMode(mode:ControlMode){
@@ -273,11 +285,11 @@ export class Flight {
     this.balance.set(rollArm(this.seats,this.mass),0,pitchArm(this.seats,this.fuel,this.mass))
     this.inertia.copy(this.frame.inertia).multiplyScalar(this.mass/5550)
     this.throttle=damp(this.throttle,this.engine?1:0,this.engine?.65:.4,dt)
-    const rpmTarget=Math.sqrt(this.throttle)*clamp(1.012-(this.collective-.65)*.024,.96,1)
-    this.rotorRPM=damp(this.rotorRPM,rpmTarget,1.24,dt)
-    this.rotorAngle=(this.rotorAngle+dt*this.frame.rpm*this.rotorRPM*PI2/60)%PI2
+    const ratioTarget=Math.sqrt(this.throttle)*clamp(1.012-(this.collective-.65)*.024,.96,1)
+    this.rotorSpeedRatio=damp(this.rotorSpeedRatio,ratioTarget,1.24,dt)
+    this.rotorAngle=(this.rotorAngle+dt*this.frame.rpm*this.rotorSpeedRatio*PI2/60)%PI2
     this.gear=clamp(this.gear+dt*(this.gearDown?.51:-.51),0,1)
-    if(!this.engine && this.grounded && this.rotorRPM<.01)this.rotorRPM=0
+    if(!this.engine && this.grounded && this.rotorSpeedRatio<.01)this.rotorSpeedRatio=0
     this.readAttitude()
     this.sampleAir(w)
     this.commands(input,dt)
@@ -336,7 +348,7 @@ export class Flight {
       this.yawDemand=stick.yaw*YAW_RATE+Math.tan(this.bank)*GRAVITY*speed/(speed*speed+13*13)
       const descent=lerp(easy?1.1:1.65,7.5,smoothstep(this.agl,2.2,20))
       this.liftDemand=stick.lift*(stick.lift>0?9.7:descent)
-      if(this.grounded&&stick.lift>.04&&this.rotorRPM>.88)this.grounded=false
+      if(this.grounded&&stick.lift>.04&&this.rotorSpeedRatio>.88)this.grounded=false
     }else this.guide(dt)
     if(this.grounded){
       this.pitchDemand=this.bankDemand=this.yawDemand=0
@@ -352,7 +364,7 @@ export class Flight {
     let desired=this.holdHeading, speed=this.holdSpeed, altitude=this.target.y
     let vx=0,vz=0
     if(isRoute||isTour){
-      if(this.grounded&&this.rotorRPM>.91)this.grounded=false
+      if(this.grounded&&this.rotorSpeedRatio>.91)this.grounded=false
       if(isRoute){
         desired=distance<19?this.goal.bearing*DEG:this.bearing
         speed=Math.min(61,Math.sqrt(Math.max(0,distance-3)*2.05),distance*.32)
@@ -360,7 +372,7 @@ export class Flight {
         if(distance<4 && this.groundSpeed<1.6)this.autoLanding=true
         if(this.autoLanding) {
           this.gearDown=true
-          altitude=this.goal.y+1.65
+          altitude=this.goal.y+this.frame.datumHeightM.landingTarget
           desired=this.goal.bearing*DEG
         }
         if(distance<750)this.gearDown=true
@@ -444,7 +456,7 @@ export class Flight {
     if(this.grounded)needed=.46
     this.previousCollective=this.collective
     this.collective=damp(this.collective,clamp(needed,.22,air.maxForce*densityRatio**.6/(mass*GRAVITY)),5.4,dt)
-    const thrust=mass*GRAVITY*this.collective*this.rotorRPM**2*this.liftEfficiency
+    const thrust=mass*GRAVITY*this.collective*this.rotorSpeedRatio**2*this.liftEfficiency
     this.torque=thrust/air.maxForce
     // Weathercock effect, rotor thrust, and body-frame drag.
     this.airForce.copy(this.liftDir).multiplyScalar(thrust)
@@ -458,7 +470,7 @@ export class Flight {
     const lateral=clamp(body.x/40,-1,1)
     // Cyclic servo moments, yaw damping, power change and small CG offset for payload.
     const pitchError=this.pitchDemand-this.pitch, bankError=this.bankDemand-this.bank
-    const motor=this.rotorRPM**2
+    const motor=this.rotorSpeedRatio**2
     const untrimmed=thrust*(assisted?.24:1)
     this.moment.set(
       (pitchError*23-this.omega.x*8.6)*14200*motor+this.balance.z*untrimmed,
@@ -466,8 +478,8 @@ export class Flight {
       (-bankError*28-this.omega.z*9.3)*5400*motor-this.balance.x*untrimmed
     )
     this.moment.addScaledVector(this.omega,-1650)
-    // Fuel is a mass input, not a timer. A small reserve is replenished automatically.
-    if(this.engine)this.fuel=Math.max(80,this.fuel-(.029+.066*this.torque)*dt)
+    // Stop consumption at the reserve so the flight can continue indefinitely.
+    if(this.engine)this.fuel=Math.max(FUEL.reserveKg,this.fuel-(.029+.066*this.torque)*dt)
   }
 
   private contact(dt:number,w:Weather){
@@ -550,7 +562,7 @@ export class Flight {
       if(near){
         const ground=this.surface.height(s.x,s.z)
         if(ground<=0){
-          if(s.y-r<3&&s.y-r<waterline(w,s.x,s.z,p,this.rotorRPM))return this.fail('water')
+          if(s.y-r<3&&s.y-r<waterline(w,s.x,s.z,p,this.rotorSpeedRatio))return this.fail('water')
         }else if(s.y-r<ground)return this.fail('hull')
       }
     }
@@ -564,7 +576,7 @@ export class Flight {
       const tip=i<36?this.tmp.set(x,0,z).applyQuaternion(this.rotorTilt).add(m.rotorHub):this.tmp.set(0,x,z).add(m.tail)
       tip.applyQuaternion(q).add(p)
       const ground=this.surface.height(tip.x,tip.z)
-      if(ground>0?tip.y<ground:tip.y<3&&tip.y<waterline(w,tip.x,tip.z,p,this.rotorRPM))return this.fail('rotor')
+      if(ground>0?tip.y<ground:tip.y<3&&tip.y<waterline(w,tip.x,tip.z,p,this.rotorSpeedRatio))return this.fail('rotor')
     }
   }
   private integrate(dt:number){

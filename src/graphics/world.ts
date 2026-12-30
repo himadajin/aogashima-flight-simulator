@@ -71,24 +71,30 @@ export class World {
     this.scene.add(this.ships.group,a.mesh,b.mesh,this.sea.mesh,this.rain.mesh,this.sunlight,this.sunlight.target,this.ambient)
     this.resize()
   }
-  async load(advance=()=>{}){
-    const track=async<T>(task:Promise<T>)=>{
-      const result=await task
-      advance()
-      return result
+  async load(progress?:(done:number,total:number)=>void){
+    let done=0,total=0
+    const track=<T>(task:Promise<T>)=>{
+      total++
+      return task.then(result=>{
+        progress?.(++done,total)
+        return result
+      })
     }
-    // A cover needs its city, but neither island needs to wait for the
-    // other's downloads. The high-resolution map retains the low fallback.
-    const cities=[this.terrain.aoga,this.terrain.hachi].map(async field=>{
-      const city=await track(readCity(field,this.obstacles))
-      const cover=await track(Cover.load(field,city))
-      return {city,cover}
+    // Register every request before awaiting any of them. Each cover waits
+    // for its own city, and the detailed map waits for its fallback.
+    const cities=[this.terrain.aoga,this.terrain.hachi].map(field=>{
+      const city=track(readCity(field,this.obstacles))
+      const cover=track(city.then(buildings=>Cover.load(field,buildings)))
+      return Promise.all([city,cover]).then(([city,cover])=>({city,cover}))
     })
-    const [islands]=await Promise.all([
+    const overview=track(this.islands.aoga.texture(false))
+    const assets=Promise.all([
       Promise.all(cities),track(this.surfaces.load()),track(this.sea.load()),
-      track(this.islands.aoga.texture(false)).then(()=>track(this.islands.aoga.texture(true))),
+      track(overview.then(()=>this.islands.aoga.texture(true))),
       track(this.islands.hachi.texture(false)),
     ])
+    progress?.(0,total)
+    const [islands]=await assets
     const buildings=islands.map(i=>i.city),covers=islands.map(i=>i.cover)
     for(const cover of covers)this.islands[cover.field.spec.id].mesh.material.uniforms.uBiomes.value=cover.texture
     this.coast=new Coast(this)

@@ -19,11 +19,12 @@ async function start(){
   }
   const cadence=measureCadence()
   const progress=ui.querySelector('progress')!
-  // One base terrain, nine independent loading stages in the world.
-  const advance=()=>{progress.value++}
   const world=new World(canvas,await Terrain.load())
-  advance()
-  await world.load(advance)
+  // Count the completed base terrain alongside the world's asset requests.
+  await world.load((done,total)=>{
+    progress.max=1+total
+    progress.value=1+done
+  })
   if(world.renderer.getContext().isContextLost())throw Error('Graphics lost during loading')
   const game=new Game(world,ui,cadence())
   let notice:HTMLElement|undefined
