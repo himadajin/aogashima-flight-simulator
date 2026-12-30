@@ -38,6 +38,16 @@ REGIONS={
     'hachi':Region('hachi',-8704,-78848,18432,14336,8,4),
 }
 NODATA=-2048
+AIRFIELDS=json.loads((ROOT/'src/world/airfields.json').read_text())
+
+
+def airfield_coordinates(island,x,z):
+    """Convert east/south metres to the axes of the site model (inverse of Site.world)."""
+    origin=AIRFIELDS[island]
+    angle=np.deg2rad(origin['bearing'])
+    dx,dz=x-origin['x'],z-origin['z']
+    return dx*np.cos(angle)+dz*np.sin(angle), -dx*np.sin(angle)+dz*np.cos(angle)
+
 
 def sheets(region: Region, layer:str):
     root=CACHE/region.name/layer

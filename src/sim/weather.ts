@@ -98,8 +98,8 @@ export class Weather {
     out.z+=gust*(Math.sin(p*.016-q*.012-t*.36)+.24*Math.sin(t*2.4+p*.032))
     out.y=gust*(.4*Math.cos(p*.023-q*.02+t*.86)+.13*Math.sin(t*4+q*.092))
     if(terrain?.windHeight&&this.config.windSpeed>.04&&y<1520){
-      // Resolve broad relief along the wind, independently of the 50 cm
-      // collision tiles. Combine a short slope at the lip of a cliff with a
+      // Sample the base terrain along the wind, independently of streamed
+      // relief. Combine a short slope at the lip of a cliff with a
       // longer slope so lift begins before the aircraft crosses the coast.
       const speed=this.config.windSpeed
       const dx=this.wind.x/speed,dz=this.wind.z/speed

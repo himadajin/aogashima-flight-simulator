@@ -1,7 +1,7 @@
 import {Euler, Quaternion, type Object3D, PerspectiveCamera, Vector3} from 'three'
 import type {Flight, Input} from '../sim/flight'
 import {clamp, damp, DEG, lerp, smoothstep, wrapAngle} from '../sim/weather'
-import {AIRPORT, HELIPORT} from '../world/terrain'
+import {DESTINATIONS,islandAt} from '../world/terrain'
 
 export const CAMERAS={
   chase:'追従',pilot:'操縦席',copilot:'助手席',left:'左の窓',right:'右の窓',
@@ -146,7 +146,7 @@ export class CameraRig {
       c.rotateZ(this.roll+shake*tremor*.24)
       fov=(cinema?[33,27,34,23][turn]:48+speed*4.8*motion+this.drawBack)+extra*13
     }else if(v==='ground'){
-      const a=pos.z<-35000?AIRPORT:HELIPORT
+      const a=DESTINATIONS[islandAt(pos.z)]
       const siteDistance=Math.hypot(a.x-pos.x,a.z-pos.z)
       const shot=siteDistance<2800?0:1
       if(first||this.shot!==shot||(shot===1&&c.position.distanceTo(pos)>780)){

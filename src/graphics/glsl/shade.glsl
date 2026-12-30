@@ -56,6 +56,8 @@ uniform float uNight;
 float poolAt(vec2 p,float span){
  return exp(-dot(p,p)/(span*span));
 }
+// Inverse model transforms from world/airfields.json. Matrix columns
+// convert world offsets to the local coordinates used for the lights.
 vec3 airfieldLight(vec3 p){
  if(uNight<.01)return vec3(.0);
  if(p.z< -70000.){
