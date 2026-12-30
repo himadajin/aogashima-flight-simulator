@@ -1,4 +1,5 @@
 """Summarise the Aogashima DEM, imagery and footprints in 250 m sectors."""
+import argparse
 import csv
 import gzip
 import json
@@ -7,7 +8,7 @@ import numpy as np
 import rasterio
 from bake import REGIONS, OUT, REPORT, ROOT, sheets
 
-def audit():
+def audit(update_sectors=False):
     reg=REGIONS['aoga']
     h=np.load(REPORT/'aoga-height.npy')
     holes=np.load(REPORT/'aoga-holes.npy')
@@ -45,7 +46,7 @@ def audit():
             records.append([f'A{i+5:02d}-{j+10:02d}',x,z,round(float(grid.max()),2),
                 int(mask.sum()),int(missing),white+black,buildings[i,j],
                 int(roads[v:hi,u:right].astype(bool).sum()),'coast' if grid.min()<0 else 'land',' '.join(refs)])
-    file=ROOT/'docs/terrain-audit.csv'
+    file=REPORT/'terrain-audit.csv'
     with file.open('w') as f:
         w=csv.writer(f,lineterminator='\n')
         w.writerow(['sector','east_m','south_m','peak_m','land_samples_gt2m','interior_no_data','unknown_color_samples','buildings','road_px','type','source_grd50'])
@@ -53,13 +54,21 @@ def audit():
     print(len(records),'sectors',len(areas),'sheets',sum(x[7] for x in records),'buildings')
     print('Ortho samples above 2 m:',bright,'white,',dark,'black, total sampled',sum(x[4] for x in records))
     assert sum(x[7] for x in records)==len(footprints)
+    if update_sectors:
+        # Only the camera inputs belong in the repository. Retain the survey
+        # peaks before the base grid is quantized to 1/32 metre.
+        sectors=[json.dumps(dict(id=key,x=x,z=z,peak=peak)) for key,x,z,peak,*_ in records]
+        fixture=ROOT/'scripts/qa/fixtures/aoga-sectors.json'
+        fixture.parent.mkdir(exist_ok=True)
+        fixture.write_text('[\n  '+',\n  '.join(sectors)+'\n]\n')
+
     def points(a,b):
         x,z=np.linspace(a,b,720).T
         r=np.rint((z-reg.z)/2-.5).astype(int)
         c=np.rint((x-reg.x)/2-.5).astype(int)
         return ' '.join(f'{k},{round(177-max(-25,min(float(h[y,x]),425))*.36,1)}' for k,(y,x) in enumerate(zip(r,c)))
     # Both sections share a vertical scale. Fit each full horizontal span to 720 samples.
-    with (ROOT/'docs/profiles.svg').open('w') as f:
+    with (REPORT/'profiles.svg').open('w') as f:
         f.write('<svg xmlns="http://www.w3.org/2000/svg" width="820" height="540" viewBox="0 0 820 540">\n')
         f.write('<rect width="820" height="540" rx="9" fill="#092235"/>\n')
         for idx,(a,b,label) in enumerate([((670,-2050),(670,1800),'北岸 → 丸山近傍 → 南岸   (X = 670 m)'),
@@ -76,4 +85,6 @@ def audit():
         f.write('<text x="64" y="515" font-size="12" fill="white">東京都デジタルツイン 島しょ地域点群データを加工　CC BY 4.0　／　ゲーム用の地形断面</text>\n</svg>\n')
 
 if __name__=='__main__':
-    audit()
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--update-sectors',action='store_true',help='refresh the tracked camera inputs for capture.mjs sectors')
+    audit(parser.parse_args().update_sectors)

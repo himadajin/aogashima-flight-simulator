@@ -4,7 +4,6 @@ errors, not accuracies of the survey. Run scripts/qa/elevations.ts hachi first.
 """
 import csv
 import json
-from pathlib import Path
 import numpy as np
 from bake import OUT, REPORT
 from hachi_relief import N, SPACING, native_grid, reg
@@ -49,7 +48,7 @@ def check():
     print('Largest game deviation at',peak)
     labels=['i','j','east_m','south_m','samples']
     labels += [name+'_'+key+'_m' for name in source for key in ['mean','p95','max']]
-    with Path('docs/hachi-terrain.csv').open('w',newline='') as output:
+    with (REPORT/'hachi-terrain.csv').open('w',newline='') as output:
         writer=csv.writer(output,lineterminator='\n')
         writer.writerow(labels)
         writer.writerows(results)

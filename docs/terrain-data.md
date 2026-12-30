@@ -1,6 +1,6 @@
 # 地形データの形式と更新時の照合方法
 
-[素材の出典と再生成手順](./sources.md#再生成)に沿って作成する配布データと、検査用ファイルの読み方をまとめる。
+[地形データの生成と検査](../scripts/geo/README.md)に沿って作成する配布データと、検査用ファイルの読み方をまとめる。
 
 ## 入力が変わった場合
 
@@ -73,14 +73,18 @@ find .cache/raw -type f \( -name '*.zip' -o -name '*.pbf' -o -name '*.json' \) -
 
 八丈町の輪郭9,032件から、空港7件、ドーム2件、煙突1件を除いた9,022件を一般建物として登録する。塔を分離した建屋は一般建物にも残る。
 
-青ヶ島の `aoga-profiles.csv` の `shape` は、0が平屋根扱い（282件）、1と2が傾きの向きが異なる片流れ（41件と43件）、3が切妻（68件）、4が寄棟（16件）。`ridge_cm` は推定した棟の立ち上がり。屋根型の判定には植生や塔の反射も影響する。
+青ヶ島の `aoga-profiles.csv` の `shape` は、0が平屋根扱い、1と2が傾きの向きが異なる片流れ、3が切妻、4が寄棟。`ridge_cm` は推定した棟の立ち上がり。屋根型の判定には植生や塔の反射も影響する。
 
 ## 検査表の単位
 
-[青ヶ島の台帳](./terrain-audit.csv)と[比較表](./terrain-comparison.csv)は `sector` が共通の250 m区画ID。[八丈島と八丈小島の比較表](./hachi-terrain.csv)は `i,j` が768 mタイルの番号。3表とも `east_m,south_m` は区画の北西端をゲーム座標で表す。
+[原本との比較](../scripts/geo/README.md#原本との比較)で生成する青ヶ島の `terrain-audit.csv` と `terrain-comparison.csv` は `sector` が共通の250 m区画ID。区画図に表示される番号の先頭にAを付ける。八丈島と八丈小島の `hachi-terrain.csv` は `i,j` が768 mタイルの番号。3表とも `east_m,south_m` は区画の北西端をゲーム座標で表す。
 
 | 列 | 意味 |
 | --- | --- |
+| `type`、`peak_m` | 基本地形に標高0 m未満の格子を含む区画は coast、それ以外は land。`peak_m` は基本地形の最高標高 |
+| `interior_no_data`、`source_grd50` | 内陸欠損数と、区画に重なる原本の図郭番号 |
+| `native_peak_m`、`play_peak_m` | 原本と全近景読込後の最高標高 |
+| `max_east_m`、`max_south_m` | 全近景読込後に標高の絶対差が最大になる地点のゲーム座標 |
 | `land_samples_gt2m`、`unknown_color_samples` | 青ヶ島の2 m格子で標高2 m超の標本数と、そのうち白（RGBすべて253以上）か暗部（すべて1以下）の画素数 |
 | `road_px`、`buildings` | 道路マスクの非ゼロ画素数と、輪郭の頂点平均が区画内にある建物数 |
 | `native_land`、`samples` | 青ヶ島は0.5 m原本で標高0 m超、八丈町は2 m集約後に標高2 m超・1,100 m未満の比較標本数 |
