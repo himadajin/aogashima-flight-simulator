@@ -48,6 +48,16 @@ test('switching CameraRig views preserves the flight snapshot and frames the cal
     }
   }
 })
+test('look targets report requested angles independently of smoothing and reset on centering',()=>{
+  const rig=new CameraRig(new PerspectiveCamera())
+  rig.magnify(2)
+  rig.look(.8,-.4)
+  const target=rig.lookTarget
+  assert.deepEqual(target,{offset:-.4,tilt:-.2})
+  rig.center()
+  assert.deepEqual(rig.lookTarget,{offset:0,tilt:0})
+  assert.deepEqual(target,{offset:-.4,tilt:-.2})
+})
 test('controller drift stays inside the dead zone and mixed axes are bounded',()=>{
   assert.equal(mixStick(0,-.12,.11),0)
   assert.equal(mixStick(0,1,0),1)

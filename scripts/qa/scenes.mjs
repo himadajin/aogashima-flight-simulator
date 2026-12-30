@@ -29,7 +29,7 @@ try{
     ['return','rain','pilot',11],['hachi','rain','pilot',22],
   ]){
     const info=await page.evaluate(async({key,sky,view,hour})=>{
-      Object.assign(game.w.config,{sky,hour})
+      Object.assign(game.weather.config,{sky,hour})
       if(key!=='title'){
         game.depart(key)
         game.rig.switch(view)

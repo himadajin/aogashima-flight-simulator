@@ -27,7 +27,7 @@ try{
     const {terrainView}=await import('/scripts/qa/terrain-view.ts')
     world.quality=touch?.31:.86
     world.resize()
-    const {w,f,heli}=game
+    const {weather:w,flight:f,heli}=game
     const cam=world.camera
     window.station=async s=>{
       const sleep=dur=>new Promise(resolve=>setTimeout(resolve,dur))
@@ -51,26 +51,26 @@ try{
       Object.assign(w.config,{hour:s.hour,day:202,windFrom:232,windSpeed:6,sky:s.sky??'fair',rate:0})
       w.update(0,cam.position.x,cam.position.y,cam.position.z)
       if(s.view&&game.rig.inside)heli.furniture.update(f,w)
-      const snap=()=>world.draw(w,heli.root.position,flight?f.rotorRPM:0)
+      const snap=()=>world.draw(w,heli.root.position,flight?f.rotorSpeedRatio:0)
       snap()
       // Start texture and mesh requests for the new position, then render
       // through the photographic blend. Tile eviction is left to the game.
-      const detail=world.islands.aoga.detail
+      const detail=window.inspection.terrain('aoga')
       const limit=performance.now()+5000
-      const pending=()=>[...detail.tiles.values()].some(t=>t.pending||t.reliefPending)
+      const pending=()=>detail.status().pending
       do{
         await sleep(23)
         snap()
       }while(pending()&&performance.now()<limit)
       const waitEnd=pending()?'timeout':'no-pending-tiles'
-      for(const t of detail.resident)t.opacity=1
+      detail.finishFade()
       for(let i=0;i<4;i++)snap()
       const r=world.renderer
       const frame=r.domElement.toDataURL('image/jpeg',.94).split(',')[1]
       const land=world.islands.aoga
       const terrain=terrainView(land.field.spec,land.mesh.material.uniforms,cam.position)
       return {frame,waitEnd,terrain,error:r.getContext().getError(),triangles:r.info.render.triangles,
-        calls:r.info.render.calls,eye:cam.position.toArray(),q:world.quality,gridCount:detail.activeGrids.size}
+        calls:r.info.render.calls,eye:cam.position.toArray(),q:world.quality,gridCount:detail.status().grids}
     }
     window.locate=({x,z,peak})=>{
       const points=[]

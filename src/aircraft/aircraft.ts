@@ -209,8 +209,8 @@ export class Aircraft {
     this.cabin.visible=inside
     this.main.group.quaternion.copy(f.rotorTilt)
     const day=this.atmo.uniforms.uDay.value
-    this.main.update(f.rotorAngle,f.rotorRPM,f.torque,day)
-    this.tail.update(f.rotorAngle*4,f.rotorRPM,f.torque,day)
+    this.main.update(f.rotorAngle,f.rotorSpeedRatio,f.torque,day)
+    this.tail.update(f.rotorAngle*4,f.rotorSpeedRatio,f.torque,day)
     this.wheels.forEach((w,i)=>{
       const foot=f.frame.feet[i]
       w.position.copy(foot)

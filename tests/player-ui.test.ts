@@ -43,6 +43,5 @@ test('departure speeds are in m/s and headings convert from degrees to radians',
     assert.ok(Math.cos(flight.heading-start.headingDeg*DEG)>1-1e-9)
     if(flight.grounded)assert.equal(flight.position.y,90+flight.frame.datumHeightM.spawn)
     assert.equal(flight.rotorSpeedRatio,1)
-    assert.equal(flight.rotorRPM,flight.rotorSpeedRatio)
   }
 })

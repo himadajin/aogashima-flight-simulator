@@ -17,8 +17,7 @@ try{
   const fingers=async(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints})
   const read=()=>page.evaluate(async()=>{
     for(let i=0;i<3;i++)await new Promise(requestAnimationFrame)
-    const {rig,input,f}=game
-    return {zoom:rig.zoom,offset:rig.desiredOffset,tilt:rig.desiredTilt,mode:f.mode,...input.value}
+    return window.inspection.controls()
   })
   const a={id:1,x:382,y:155},b={id:2,x:462,y:155}
   await fingers('Start',a,b)

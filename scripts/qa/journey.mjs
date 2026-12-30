@@ -31,8 +31,8 @@ const out=windowRun?'.cache/qa/window':'.cache/qa/journey'
 await mkdir(out,{recursive:true})
 
 async function prepare({fps,hz,length,touch,board}){
-  const {game,world}=window
-  const {f,rig,w,heli}=game
+  const {game,world,inspection}=window
+  const {flight:f,rig,weather:w,heli,preferences}=game
   game.stop()
   const {terrainView}=await import('/scripts/qa/terrain-view.ts')
   await document.fonts.ready
@@ -42,28 +42,26 @@ async function prepare({fps,hz,length,touch,board}){
   const mix=audio?new FlightMix(audio):null
   if(mix)await mix.ready
   const {STEP:step,NEUTRAL:neutral}=await import('/src/sim/flight.ts')
-  let clock=0
+  let clock=0,titleTime=0
   game.sound.contact=v=>mix?.contact(v,clock)
-  game.p.graphics=touch?'auto':'high'
+  preferences.graphics=touch?'auto':'high'
   if(!touch){world.quality=1;world.resize()}
   const canvas=world.renderer.domElement
   const render=()=>{
-    world.draw(w,heli.root.position,f.rotorRPM)
+    world.draw(w,heli.root.position,f.rotorSpeedRatio)
     if(heli.cabin.visible)game.glass.draw(world.renderer,world.camera,heli.root,f)
     if(world.renderer.getContext().getError())throw Error('WebGL error in recording')
   }
   const title=dt=>{
-    showcase(world.camera,f,game.titleTime,game.p.reducedMotion)
+    showcase(world.camera,f,titleTime,preferences.reducedMotion)
     const at=world.camera.position
     w.update(dt,at.x,at.y,at.z)
     f.simTime+=dt
     f.rotorAngle+=dt*f.frame.rpm*Math.PI/30
     heli.update(f,1,false)
-    game.titleTime+=dt
+    titleTime+=dt
   }
-  const setInput=(lift,forward,right)=>{
-    Object.assign(game.input.value,neutral,{lift,forward,right})
-    if(!touch)return
+  const showSticks=({lift,forward,right})=>{
     for(const [side,x,y] of [['left',0,-lift],['right',right,-forward]]){
       const stick=document.querySelector('[data-stick="'+side+'"]')
       const radius=stick.clientWidth*.31
@@ -78,7 +76,7 @@ async function prepare({fps,hz,length,touch,board}){
     w.elapsed=0
     Object.assign(w.config,{hour,rate:1,day:202,sky,windSpeed:wind,windFrom:232})
     if(name==='title'){
-      game.titleTime=0
+      titleTime=0
       title(0)
     }else{
       game.depart(scene.start)
@@ -97,9 +95,9 @@ async function prepare({fps,hz,length,touch,board}){
       }
       f.events.length=0
       rig.switch(view)
-      game.flightStep(0)
+      inspection.step(0)
       if(scene.lead){
-        for(let i=0;i<scene.lead*fps;i++)game.flightStep(1/fps)
+        for(let i=0;i<scene.lead*fps;i++)inspection.step(1/fps)
         if(f.failed||f.mode!=='cruise')throw Error('Departure did not remain in cruise')
       }
     }
@@ -123,15 +121,16 @@ async function prepare({fps,hz,length,touch,board}){
     clock=index/fps
     if(scene.name==='title')title(dt)
     else{
+      let input=neutral
       if(scene.controls){
         if(frame===fps*8)rig.switch('pilot')
         if(frame===fps*15){f.setMode('route');rig.switch('cinema');document.querySelector('#base').style.display='none'}
         if(frame===fps*23)rig.switch('right')
-        setInput(t<12?.94:0,t>4&&t<14?.58:0,t>9&&t<11?.17:0)
-        game.sinceInput=t<23?0:10
+        input={...neutral,lift:t<12?.94:0,forward:t>4&&t<14?.58:0,right:t>9&&t<11?.17:0}
+        if(touch)showSticks(input)
       }
       const prior=f.mode
-      game.flightStep(dt)
+      inspection.step(dt,input,scene.controls&&t>=23?10:0)
       if(scene.lead){
         if(prior==='cruise'&&f.mode==='tour')window.turn=f.simTime
         if(!rig.passenger||f.agl<150||f.grounded)throw Error('Unexpected passenger approach')
@@ -204,7 +203,7 @@ async function record(browser,device){
     if(windowRun){
       result.turn=await page.evaluate(()=>window.turn)
       assert(result.turn>130&&result.turn<195,'No automatic turn near the island')
-      assert.equal(await page.evaluate(()=>window.game.f.mode),'tour')
+      assert.equal(await page.evaluate(()=>window.game.flight.mode),'tour')
     }else assert(trace.at(-1).at(-2)&&trace.at(-1).at(-1)<1.5,'Landing not complete')
     assert.deepEqual(errors,[])
     if(!board){

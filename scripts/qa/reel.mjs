@@ -32,7 +32,7 @@ try{
  await page.evaluate(async fps=>{
     game.stop()
     const {STEP,NEUTRAL:input}=await import('/src/sim/flight.ts')
-    const {w,heli,rig,f}=game
+    const {weather:w,heli,rig,flight:f}=game
     const cam=world.camera
     const g=world.terrain.aoga
     world.quality=.66
@@ -63,7 +63,7 @@ try{
       return [center[0]+r*Math.sin(bearing),center[1]-r*Math.cos(bearing)]
     }
     let preset
-    const draw=()=>world.draw(w,heli.root.position,heli.root.visible?f.rotorRPM:0)
+    const draw=()=>world.draw(w,heli.root.position,heli.root.visible?f.rotorSpeedRatio:0)
     const position=(a,step,pass)=>{
       let [x,z]=location(a,pass?265+2800*(1-step):187)
       const [u,v]=location(a+(pass?0:preset.dir*.167),pass?-400:-84)

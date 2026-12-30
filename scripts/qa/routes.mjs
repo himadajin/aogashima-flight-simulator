@@ -26,7 +26,7 @@ try{
   await page.goto(process.argv[2]??DEV_URL)
   await page.waitForSelector('body[data-ready=true]',{state:'attached',timeout:30000})
   const trials=await page.evaluate(async conditions=>{
-    const {f,w}=game
+    const {flight:f,weather:w}=game
     game.stop()
     const {STEP,NEUTRAL}=await import('/src/sim/flight.ts')
     const {reliefKey}=await import('/src/world/relief.ts')

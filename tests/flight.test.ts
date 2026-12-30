@@ -50,10 +50,10 @@ test('the parking brake holds through crosswind and rotor spool down/up',()=>{
   const at=f.position.clone()
   f.engine=false
   tick(30)
-  assert.ok(f.rotorRPM<.02)
+  assert.ok(f.rotorSpeedRatio<.02)
   f.engine=true
   tick(30)
-  assert.ok(f.rotorRPM>.98)
+  assert.ok(f.rotorSpeedRatio>.98)
   assert.ok(at.distanceTo(f.position)<.1)
   assert.equal(f.failed,null)
 })

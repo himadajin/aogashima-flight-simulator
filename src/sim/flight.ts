@@ -134,8 +134,6 @@ export class Flight {
   collective=1
   liftEfficiency=1
   rotorSpeedRatio=1 // 1 = rated revolutions per minute (frame.rpm)
-  /** Normalized speed retained for renderers and recording scripts. */
-  get rotorRPM(){return this.rotorSpeedRatio}
   rotorAngle=0
   gear=1
   gearDown=true
