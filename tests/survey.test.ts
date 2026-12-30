@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {AIRPORT,AIRPORT_ORIGIN,GRIDS,HELIPORT,islandAt,type Island} from '../src/world/terrain'
+import {AIRPORT,AIRPORT_ORIGIN,GRIDS,HELIPORT,decodeHeights,islandAt,type Island} from '../src/world/terrain'
+import sectors from '../scripts/qa/fixtures/aoga-sectors.json' with {type:'json'}
 import {AIRPORT_MODELS} from '../src/world/city'
 
 test('the island boundary is over water between the two terrain grids',()=>{
@@ -53,4 +54,34 @@ for(const id of ['aoga','hachi'] as const)test(id+' custom buildings still match
     assert.ok(Math.hypot(x/count/10-east,z/count/10-south)<1,'check footprint '+index)
   }
   if(id==='hachi')assert.deepEqual(AIRPORT_MODELS,new Set(airport.map(([index])=>index)))
+})
+
+test('capture sectors cover the baked Aogashima land grid in north-to-south row order',()=>{
+  const grid=GRIDS.aoga
+  const {step,cols,rows}=grid
+  const bytes=gunzipSync(readFileSync('public/geo/aoga.bin'))
+  const heights=decodeHeights(grid,Uint8Array.from(bytes).buffer)
+  const size=250
+  const pad=(n:number)=>String(n).padStart(2,'0')
+  let index=0
+  for(let z=Math.floor(grid.z/size)*size;z<grid.z+(rows-1)*step;z+=size){
+    for(let x=Math.floor(grid.x/size)*size;x<grid.x+(cols-1)*step;x+=size){
+      const firstRow=Math.max(0,(z-grid.z)/step),endRow=Math.min(rows-1,(z+size-grid.z)/step)
+      const firstCol=Math.max(0,(x-grid.x)/step),endCol=Math.min(cols-1,(x+size-grid.x)/step)
+      let peak=0
+      for(let r=firstRow;r<endRow;r++){
+        for(let c=firstCol;c<endCol;c++){
+          peak=Math.max(peak,heights[r*cols+c]/32)
+        }
+      }
+      if(!peak)continue
+      const id='A'+pad(x/size+5)+'-'+pad(z/size+10)
+      const sector=sectors[index++]
+      assert.ok(sector,id)
+      assert.deepEqual([sector.id,sector.x,sector.z],[id,x,z])
+      // The source peaks are rounded to centimetres, the shipped grid to 1/32 m.
+      assert.ok(Math.abs(sector.peak-peak)<=.005+1/64,id)
+    }
+  }
+  assert.equal(index,sectors.length)
 })

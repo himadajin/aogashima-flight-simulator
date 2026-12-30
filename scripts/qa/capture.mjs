@@ -13,11 +13,6 @@ const isMobile=process.argv.includes('--touch')
 const profile=isMobile?'touch':'desktop'
 const size=task==='sectors'?[624,351]:isMobile?[844,390]:[1440,810]
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-webgl']})
-const lines=(await readFile('docs/terrain-audit.csv','utf8')).trim().split('\n').slice(1)
-const sectors=lines.map(line=>{
-  const [id,x,z,peak]=line.split(',')
-  return {id,x:Number(x),z:Number(z),peak:Number(peak)}
-})
 const pages=[]
 const errors=[]
 try{
@@ -125,6 +120,8 @@ try{
     pages.push({name,...s,...info})
   }
   if(task==='sectors'){
+    const fixture=new URL('./fixtures/aoga-sectors.json',import.meta.url)
+    const sectors=JSON.parse(await readFile(fixture,'utf8'))
     const begin=+(process.env.FIRST??0),end=+(process.env.LAST??sectors.length)
     for(const sector of sectors.slice(begin,end)){
       const {high,low,aim,count}=await page.evaluate(s=>locate(s),sector)

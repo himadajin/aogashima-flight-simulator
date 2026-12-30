@@ -5,7 +5,7 @@ import {STARTS,NEUTRAL,type Input,type Start,type ControlMode} from './sim/fligh
 import {MODES} from './ui/hud'
 import {DEG,skies,type Sky} from './sim/weather'
 
-/** Development-only starting conditions and camera poses. See docs/inspection.md. */
+/** Development-only starting conditions and camera poses. See scripts/qa/README.md. */
 export function inspection(game:Game){
   const o=new URLSearchParams(location.search)
   const {world,weather:w,heli,flight:f,rig}=game
