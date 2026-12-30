@@ -1,3 +1,4 @@
+import type {Action} from '../player/actions'
 import {ico,iconButton,mark,skyIcon} from './symbols'
 import type {Preferences} from '../player/options'
 import {localTime,skies} from '../sim/weather'
@@ -7,7 +8,7 @@ import {cabinLoad} from '../sim/load'
 export function title(p:Preferences){
   const w=p.weather,spot=STARTS[p.departure],north=spot.destination==='hachi'
   const timeIcon=w.hour<5||w.hour>19?'Moon':w.hour<8?'Sunrise':w.hour>17?'Sunset':'Sun'
-  const field=(id:string,icon:string,label:string,value:string)=>`
+  const field=(id:Action,icon:string,label:string,value:string)=>`
     <button data-act="${id}" class="field ${id}">
       <span class="insignia">${icon}</span>
       <span class="label"><small>${label}</small><strong>${value}</strong></span>
@@ -31,7 +32,7 @@ export function title(p:Preferences){
     </div>
     <div class="departure">
       <div class="ticket">
-        ${field('locations',ico('MapPin'),'出発地点',spot.label.replace(' 12 km',' <span>12 km</span>'))}
+        ${field('locations',ico('MapPin'),'出発地点',spot.label+(spot.distanceLabel?' <span>'+spot.distanceLabel+'</span>':''))}
         ${field('time',ico(timeIcon),'時刻',localTime(w.hour))}
         ${field('weather',ico(skyIcon(w.sky,w.hour)),'天候',skies[w.sky].name)}
         ${field('wind','<i class="needle" style="transform:rotate('+((w.windFrom+180)%360)+'deg)">'+ico('Navigation2')+'</i>','風',w.windSpeed+' <span>m/s</span>')}
@@ -43,7 +44,7 @@ export function title(p:Preferences){
       </div>
     </div>`
 }
-export const loading=`<div class="load">${mark}<progress class="load-progress" max="10" value="0" aria-label="読み込み"></progress><span>島と空を読み込み中</span></div>`
+export const loading=`<div class="load">${mark}<progress class="load-progress" value="0" aria-label="読み込み"></progress><span>島と空を読み込み中</span></div>`
 export function loadingFailed(reason:string){
   const el=document.querySelector<HTMLElement>('#ui')!
   el.innerHTML=`<div class="load">${mark}<b>起動できませんでした</b><span id="error"></span><button class="go" data-act="retry">${ico('RotateCcw')} 再試行</button></div>`

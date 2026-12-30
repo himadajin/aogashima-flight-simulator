@@ -114,7 +114,7 @@ export class CameraRig {
     const motion=this.reducedMotion?0:1
     this.sink=damp(this.sink,0,5.5,dt)
     const s=this.sink*motion
-    const shake=motion*f.rotorRPM*f.rotorRPM
+    const shake=motion*f.rotorSpeedRatio*f.rotorSpeedRatio
     const tremor=(Math.sin(f.rotorAngle*5)+.5*Math.sin(f.rotorAngle*3.2))*.00127*shake
     const turbulence=f.wind.y*.005*motion
     let fov=52

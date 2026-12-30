@@ -2,11 +2,12 @@ import {WetGlass} from '../aircraft/windows'
 import {FrameBudget} from './budget'
 import {Aircraft} from '../aircraft/aircraft'
 import type {World} from '../graphics/world'
-import {Flight, NEUTRAL, STEP, type Assist, type ControlMode, type Start} from '../sim/flight'
+import {Flight, NEUTRAL, STEP, type ControlMode, type Start} from '../sim/flight'
 import {FUEL,STANDARD_SEATS} from '../sim/load'
-import {clamp, localTime, skies, Weather, type Conditions, type Sky} from '../sim/weather'
+import {clamp, localTime, skies, Weather, type Conditions} from '../sim/weather'
 import {CameraRig, CAMERAS, CYCLE, showcase, type View} from './camera'
 import {PassengerApproach} from './passenger'
+import {parseAction} from './actions'
 import {Controls} from './controls'
 import {readOptions, save, type Preferences} from './options'
 import {Soundscape} from './sound'
@@ -20,10 +21,10 @@ type Dialog={id:Panel;previous:Conditions;start:Start;seats:number;fuel:number;f
 const speeds:Record<Preferences['graphics'],number>={low:.08,medium:.53,high:1,auto:.82}
 
 export class Game {
-  readonly p=readOptions()
-  readonly w=new Weather(this.p.weather)
+  readonly preferences=readOptions()
+  readonly weather=new Weather(this.preferences.weather)
   readonly sound=new Soundscape()
-  readonly f:Flight
+  readonly flight:Flight
   readonly heli:Aircraft
   readonly glass:WetGlass
   readonly rig:CameraRig
@@ -56,8 +57,8 @@ export class Game {
   inspect?:(game:Game)=>void
   constructor(readonly world:World,ui:HTMLElement,target:number){
     this.budget=new FrameBudget(target)
-    this.f=new Flight(world.terrain)
-    this.f.obstacles=world.traffic
+    this.flight=new Flight(world.terrain)
+    this.flight.obstacles=world.traffic
     this.rig=new CameraRig(world.camera)
     this.heli=new Aircraft(world.atmo)
     this.glass=new WetGlass(world.atmo)
@@ -94,7 +95,7 @@ export class Game {
   get current(){return this.panels.at(-1)?.id}
   get active(){return !this.interrupted&&!this.current&&this.screen!=='title'&&!document.hidden}
   private unlock(){
-    if(!this.p.muted&&!this.unlockOnce){
+    if(!this.preferences.muted&&!this.unlockOnce){
       this.unlockOnce=true
       this.sound.unlock()
     }
@@ -111,10 +112,10 @@ export class Game {
     this.budget.reset()
   }
   private settings(updateSize=false){
-    const p=this.p
-    this.f.assist=p.assist
-    this.f.seats=p.seats
-    this.f.initialFuel=p.fuel
+    const p=this.preferences
+    this.flight.assist=p.assist
+    this.flight.seats=p.seats
+    this.flight.initialFuel=p.fuel
     this.rig.returnToCenter=p.autoCenter
     this.rig.reducedMotion=p.reducedMotion
     document.body.dataset.motion=p.reducedMotion?'low':'normal'
@@ -138,7 +139,7 @@ export class Game {
     document.body.dataset.screen=this.screen
     document.body.dataset.hud=this.hideHUD?'off':'on'
     if(this.hideHUD)this.note.classList.remove('active')
-    if(this.screen==='title')this.base.innerHTML=title(this.p)
+    if(this.screen==='title')this.base.innerHTML=title(this.preferences)
     else if(this.screen==='flight'&&!this.base.querySelector('#hud')){
       this.base.innerHTML=instruments()
       this.hud=new HUD()
@@ -152,7 +153,7 @@ export class Game {
     const scroll=this.overlay.querySelector('[data-panel]')?.getAttribute('data-panel')===cur?old?.scrollTop??0:0
     document.body.dataset.menu=cur?'open':'closed'
     this.base.inert=!!cur
-    this.overlay.innerHTML=cur?panel(cur,this.p,this.w.config,this.f,this.rig.view,this.help,this.heli.lights):''
+    this.overlay.innerHTML=cur?panel(cur,this.preferences,this.weather.config,this.flight,this.rig.view,this.help,this.heli.lights):''
     const body=this.overlay.querySelector<HTMLElement>('.panel-body')
     if(body)body.scrollTop=scroll
     if(cur){
@@ -167,7 +168,7 @@ export class Game {
     this.input.clear()
     if(id==='controls')this.help=({pad:'pad',touch:'touch',keys:'keys'} as const)[document.body.dataset.device as HelpTab]??'keys'
     const a=document.activeElement
-    this.panels.push({id,previous:{...this.w.config},start:this.p.departure,seats:this.p.seats,fuel:this.p.fuel,
+    this.panels.push({id,previous:{...this.weather.config},start:this.preferences.departure,seats:this.preferences.seats,fuel:this.preferences.fuel,
       focus:a instanceof HTMLElement?a.dataset.act??'':''})
     this.refresh()
   }
@@ -176,13 +177,13 @@ export class Game {
     if(!top)return
     if(!confirm){
       if(['wind','weather','time'].includes(top.id))this.setWeather(top.previous)
-      if(top.id==='locations')this.p.departure=top.start
-      if(top.id==='payload'){this.p.seats=top.seats;this.p.fuel=top.fuel}
+      if(top.id==='locations')this.preferences.departure=top.start
+      if(top.id==='payload'){this.preferences.seats=top.seats;this.preferences.fuel=top.fuel}
     }else if(['wind','weather','time'].includes(top.id)&&this.current!=='weather'){
-      this.p.weather={...this.w.config}
+      this.preferences.weather={...this.weather.config}
     }
     this.settings()
-    if(this.current!=='weather')save(this.p)
+    if(this.current!=='weather')save(this.preferences)
     this.input.clear()
     this.refresh()
     if(top.focus&&!this.active){
@@ -198,23 +199,23 @@ export class Game {
     this.refresh()
   }
   private setWeather(values:Partial<Conditions>){
-    Object.assign(this.w.config,values)
-    const at=this.screen==='title'?this.world.camera.position:this.f.position
-    this.w.update(0,at.x,at.y,at.z)
+    Object.assign(this.weather.config,values)
+    const at=this.screen==='title'?this.world.camera.position:this.flight.position
+    this.weather.update(0,at.x,at.y,at.z)
     this.pausedFrames=0
   }
   private toTitle(){
     this.screen='title'
     this.hud=undefined
     this.rig.switch('chase')
-    this.f.reset('ocean')
-    this.f.gear=0
-    this.f.gearDown=false
+    this.flight.reset('ocean')
+    this.flight.gear=0
+    this.flight.gearDown=false
     this.heli.lights=true
-    this.w.offset.set(0,0,0)
-    this.w.elapsed=0
-    showcase(this.world.camera,this.f,this.titleTime,this.p.reducedMotion)
-    this.setWeather(this.p.weather)
+    this.weather.offset.set(0,0,0)
+    this.weather.elapsed=0
+    showcase(this.world.camera,this.flight,this.titleTime,this.preferences.reducedMotion)
+    this.setWeather(this.preferences.weather)
     this.hideHUD=false
     this.clearPanels()
   }
@@ -224,23 +225,23 @@ export class Game {
     this.inspect=undefined
     this.hideHUD=false
     this.approach.reset()
-    if(recover)this.f.recover()
-    else this.f.reset(start)
+    if(recover)this.flight.recover()
+    else this.flight.reset(start)
     this.rig.switch('chase')
     this.setWeather({})
     this.clearPanels()
     this.budget.reset()
     if(!recover){
-      if(this.f.grounded)this.showNote(document.body.dataset.device==='touch'?'左パッド ↑　離陸':
+      if(this.flight.grounded)this.showNote(document.body.dataset.device==='touch'?'左パッド ↑　離陸':
         document.body.dataset.device==='pad'?'RT　離陸':'R　離陸　　 W　前進','PlaneTakeoff',4)
-      else if(this.f.mode==='tour')this.showNote('遊覧　 ·　 右の窓に青ヶ島','Orbit',3.6)
+      else if(this.flight.mode==='tour')this.showNote('遊覧　 ·　 右の窓に青ヶ島','Orbit',3.6)
       else this.showNote('巡航保持　 ·　 操縦で解除','Gauge',3.5)
     }
   }
   private changeView(view:View){
     if(view==='free'){this.photo();return}
     this.rig.switch(view)
-    if(this.rig.passenger&&!this.f.grounded&&this.f.mode==='manual')this.f.setMode('cruise')
+    if(this.rig.passenger&&!this.flight.grounded&&this.flight.mode==='manual')this.flight.setMode('cruise')
     this.clearPanels()
     // The seat switch already identifies the active side of the cabin.
     if(this.rig.passenger)this.note.classList.remove('active')
@@ -257,7 +258,7 @@ export class Game {
       this.screen='photo'
       if(this.rig.inside||['tail','nose','gear'].includes(this.rig.view)){
         this.rig.switch('chase')
-        this.rig.update(this.f,this.heli.root,0,NEUTRAL)
+        this.rig.update(this.flight,this.heli.root,0,NEUTRAL)
       }
       this.rig.switch('free')
       this.hideHUD=false
@@ -265,7 +266,7 @@ export class Game {
     this.clearPanels()
   }
   private mode(mode:ControlMode){
-    const f=this.f
+    const f=this.flight
     if(f.grounded&&mode!=='tour'&&mode!=='route'&&mode!=='manual'){
       this.showNote('離陸後に使用できます','PlaneTakeoff')
       return
@@ -292,24 +293,26 @@ export class Game {
       this.setWeather({windFrom:n});out(n+'°')
       document.getElementById('wind-arrow')!.setAttribute('transform','rotate('+n+' 90 90)')
     }else if(setting==='fuel'){
-      this.p.fuel=n
+      this.preferences.fuel=n
       out(n+' kg')
-      document.getElementById('load-summary')!.innerHTML=loadSummary(this.p,this.f)
+      document.getElementById('load-summary')!.innerHTML=loadSummary(this.preferences,this.flight)
     }else if(setting==='volume'){
-      this.p.volume=n
-      if(n>0){this.p.muted=false;this.unlock()}
+      this.preferences.volume=n
+      if(n>0){this.preferences.muted=false;this.unlock()}
       out(n+'%')
-      this.overlay.querySelector('[data-act=mute]')?.setAttribute('aria-checked',String(!this.p.muted))
+      this.overlay.querySelector('[data-act=mute]')?.setAttribute('aria-checked',String(!this.preferences.muted))
       this.settings()
-      save(this.p)
+      save(this.preferences)
     }
   }
 
 
   action(action:string){
     if(this.interrupted)return
-    const {p,f,rig}=this
-    const [family,arg]=action.split('-')
+    const {preferences:p,flight:f,rig}=this
+    const parsed=parseAction(action)
+    if(!parsed)return
+    const [family,arg]=parsed
     this.sinceInput=0
     if(this.current==='crash'&&!action.startsWith('confirm-')&&action!=='recover'&&action!=='accept')return
     if(action==='accept'){
@@ -332,16 +335,15 @@ export class Game {
       request.catch(()=>this.showNote('全画面表示を利用できません'))
     }
     else if(Object.hasOwn(HEADINGS,action))this.open(action as Panel)
-    else if(family==='device'){this.help=arg as HelpTab;this.refresh()}
-    else if(family==='start'){p.departure=arg as Start;this.refresh()}
+    else if(family==='device'){this.help=arg;this.refresh()}
+    else if(family==='start'){p.departure=arg;this.refresh()}
     else if(family==='seat'){
       if(arg==='reset'){p.seats=STANDARD_SEATS;p.fuel=FUEL.standard}
       else p.seats^=1<<Number(arg)
       this.refresh()
     }
     else if(family==='sky'){
-      const sky=arg as Sky
-      this.setWeather({sky,windSpeed:skies[sky].wind})
+      this.setWeather({sky:arg,windSpeed:skies[arg].wind})
       this.refresh()
     }
     else if(family==='sethour'||family==='rate'){
@@ -349,11 +351,11 @@ export class Game {
       this.refresh()
     }
     else if(family==='destination'){
-      f.destination=arg==='hachi'?'hachi':'aoga'
+      f.destination=arg
       if(f.mode==='route')f.setMode('route')
       this.refresh()
     }
-    else if(family==='view')this.changeView(arg as View)
+    else if(family==='view')this.changeView(arg)
     else if(action==='side')this.changeView(rig.view==='left'?'right':'left')
     else if(action==='cycle'){
       const i=CYCLE.indexOf(rig.view)
@@ -374,7 +376,7 @@ export class Game {
     else if(action==='gear'){
       const was=f.gearDown
       f.toggleGear()
-      if(!this.current)this.showNote(f.gearDown===was?'地表付近では操作できません':f.gearDown?'車輪を展開':'車輪を収納','CircleDot')
+      if(!this.current)this.showNote(f.gearDown===was?'地表付近では操作できません':f.gearDown?'脚を展開':'脚を収納','CircleDot')
       else this.refresh()
     }else if(action==='engine'){
       if(f.grounded){
@@ -390,17 +392,17 @@ export class Game {
       if(action==='mute'){p.muted=!p.muted;this.unlock()}
       if(action==='auto-center')p.autoCenter=!p.autoCenter
       if(action==='reduce')p.reducedMotion=!p.reducedMotion
-      if(family==='response')p.assist=arg as Assist
-      if(family==='quality')p.graphics=arg as Preferences['graphics']
+      if(family==='response')p.assist=arg
+      if(family==='quality')p.graphics=arg
       if(family==='metric')p.metric=arg==='1'
       this.settings(family==='quality')
-      save(this.p)
+      save(this.preferences)
       this.refresh()
     }
   }
   private takePicture(){
     this.capture=false
-    const stamp=localTime(this.w.config.hour).replace(':','')
+    const stamp=localTime(this.weather.config.hour).replace(':','')
     this.world.renderer.domElement.toBlob(blob=>{
       if(!blob){this.showNote('画像を保存できませんでした');return}
       const url=URL.createObjectURL(blob)
@@ -414,7 +416,7 @@ export class Game {
   }
 
   private frameBudget(dt:number){
-    if(this.p.graphics!=='auto'||this.current||dt<=0)return
+    if(this.preferences.graphics!=='auto'||this.current||dt<=0)return
     const old=this.world.quality
     const next=this.budget.evaluate(dt,old,this.resolution)
     if(Math.abs(next-old)>.008){
@@ -423,7 +425,7 @@ export class Game {
     }
   }
   private flightStep(dt:number){
-    const {f,rig,w,heli}=this
+    const {flight:f,rig,weather:w,heli}=this
     const input=this.input.value
     if(this.active&&this.screen==='flight'){
       this.sum+=dt
@@ -456,7 +458,7 @@ export class Game {
     heli.update(f,Math.min(this.sum/STEP,1),rig.inside)
     if(rig.inside)heli.furniture.update(f,w)
     rig.update(f,heli.root,this.current?0:dt,this.screen==='photo'?input:NEUTRAL)
-    this.hud?.update(f,w,rig,this.p.metric,this.sinceInput<3.6)
+    this.hud?.update(f,w,rig,this.preferences.metric,this.sinceInput<3.6)
   }
   private tick=(time:number)=>{
     this.frameId=requestAnimationFrame(this.tick)
@@ -477,10 +479,10 @@ export class Game {
     this.frameBudget(elapsed)
     this.sinceInput+=dt
     this.input.poll(dt)
-    const {f,heli,w,world}=this
+    const {flight:f,heli,weather:w,world}=this
     if(this.screen==='title'){
       this.titleTime+=dt
-      showcase(world.camera,f,this.titleTime,this.p.reducedMotion)
+      showcase(world.camera,f,this.titleTime,this.preferences.reducedMotion)
       const rate=w.config.rate
       w.config.rate=0
       const at=world.camera.position
@@ -491,7 +493,7 @@ export class Game {
       heli.update(f,1,false)
     }else this.flightStep(dt)
     this.inspect?.(this)
-    world.draw(w,heli.root.position,f.rotorRPM)
+    world.draw(w,heli.root.position,f.rotorSpeedRatio)
     if(heli.cabin.visible)this.glass.draw(world.renderer,world.camera,heli.root,f)
     if(this.current&&this.screen!=='title')this.sound.silence()
     else this.sound.update(f,w,this.rig,this.screen==='title'?.16:this.screen==='photo'?.07:1)

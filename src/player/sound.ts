@@ -130,21 +130,21 @@ export class FlightMix {
     const gain=indoor?.66:Math.min(1.11,Math.pow(27/d,.8))
     const radial=cam.view==='ground'?relative.dot(f.velocity)/d:0
     const doppler=343/(343+radial)
-    const pitch=f.rotorRPM*doppler
+    const pitch=f.rotorSpeedRatio*doppler
     const high=smoothstep(f.airspeed,2,85)
     const power=f.torque
-    const rpm=f.rotorRPM
+    const rotorRatio=f.rotorSpeedRatio
     const blade=f.frame.rpm*5/60
     const lateral=relative.transformDirection(cam.camera.matrixWorldInverse).x
     set(this.master.gain,level,.127)
     set(this.panner.pan,indoor?0:clamp(lateral,-.88,.88))
     set(this.lowPass.frequency,indoor?cam.cockpit?1230:770:lerp(15800,750,smoothstep(d,20,1400)))
-    set(this.engine.gain,(.84+power*.89)*gain*rpm)
+    set(this.engine.gain,(.84+power*.89)*gain*rotorRatio)
     if(this.clip)set(this.clip.playbackRate,Math.max(.08,pitch*.975+power*.041))
-    set(this.rotor.gain,(.042+.086*power+(indoor?.034:0))*rpm*gain)
-    set(this.wash.gain,rpm*(.133+.27*power)*gain)
+    set(this.rotor.gain,(.042+.086*power+(indoor?.034:0))*rotorRatio*gain)
+    set(this.wash.gain,rotorRatio*(.133+.27*power)*gain)
     set(this.fan.frequency,(554+power*36)*pitch)
-    set(this.turbine.gain,.0042*gain*rpm*rpm)
+    set(this.turbine.gain,.0042*gain*rotorRatio*rotorRatio)
     set(this.blade.frequency,blade*pitch)
     const observer=cam.view==='ground'||cam.free
     const breeze=observer?w.config.windSpeed/20:clamp(f.wind.length()/20,0,1.4)
