@@ -1,3 +1,4 @@
+import airfields from './airfields.json' with {type:'json'}
 import {Relief} from './relief'
 import {quayHeight,quayBase} from './quays'
 /** Local map grid, right handed, metres. East is +X, North is -Z, Y is altitude. */
@@ -15,7 +16,13 @@ export const GRIDS: Record<Island, GridSpec> = {
   aoga: {id:'aoga', x:-1024, z:-2176, step:2, cols:1537, rows:2049},
   hachi:{id:'hachi', x:-8704, z:-78848, step:8, cols:2305, rows:1793},
 }
-export const HELIPORT = { x: -55, z: -1231.2, y: 270.5, bearing: -14 }
+/** Local model origins shared with the offline masks. Only the heliport also serves as its landing target. */
+export const HELIPORT = airfields.aoga
+export const AIRPORT_ORIGIN = airfields.hachi
+
+/** Both grids end in open water. Switch between them in the intervening sea. */
+export const islandAt = (z:number):Island => z < -35000 ? 'hachi' : 'aoga'
+
 export const EARTH_RADIUS = 6_371_000
 export const SEA_FLOOR = -45
 
@@ -106,10 +113,10 @@ export class Terrain implements Surface {
     }
   }
   height(x:number,z:number):number {
-    return z<-35000 ? this.hachi.at(x,z) : quayHeight(x,z,this.aoga.at(x,z))
+    return islandAt(z)==='hachi' ? this.hachi.at(x,z) : quayHeight(x,z,this.aoga.at(x,z))
   }
   windHeight(x:number,z:number){
-    return Math.max(0,(z< -35000?this.hachi:this.aoga).baseAt(x,z))
+    return Math.max(0,this[islandAt(z)].baseAt(x,z))
   }
   static async load() {
     const [a,h]=await Promise.all([HeightField.load('aoga'),HeightField.load('hachi')])

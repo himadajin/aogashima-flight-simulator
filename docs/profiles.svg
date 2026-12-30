@@ -2,6 +2,7 @@
 <rect width="820" height="540" rx="9" fill="#092235"/>
 <g transform="translate(64,44)" font-family="sans-serif" fill="white" font-size="13">
 <text x="0" y="-9" font-size="16">北岸 → 丸山近傍 → 南岸   (X = 670 m)</text>
+<text x="720" y="-9" text-anchor="end">水平距離　0 〜 3,850 m</text>
 <path d="M0 177.0H720" stroke="#708697" stroke-width=".6"/><text x="-11" text-anchor="end" y="181.0">0 m</text>
 <path d="M0 141.0H720" stroke="#708697" stroke-width=".6"/><text x="-11" text-anchor="end" y="145.0">100 m</text>
 <path d="M0 105.0H720" stroke="#708697" stroke-width=".6"/><text x="-11" text-anchor="end" y="109.0">200 m</text>
@@ -11,6 +12,7 @@
 <path d="M0 177H720" stroke="#ffc27a"/></g>
 <g transform="translate(64,290)" font-family="sans-serif" fill="white" font-size="13">
 <text x="0" y="-9" font-size="16">三宝港 → 池之沢 → 東岸</text>
+<text x="720" y="-9" text-anchor="end">水平距離　0 〜 2,781 m</text>
 <path d="M0 177.0H720" stroke="#708697" stroke-width=".6"/><text x="-11" text-anchor="end" y="181.0">0 m</text>
 <path d="M0 141.0H720" stroke="#708697" stroke-width=".6"/><text x="-11" text-anchor="end" y="145.0">100 m</text>
 <path d="M0 105.0H720" stroke="#708697" stroke-width=".6"/><text x="-11" text-anchor="end" y="109.0">200 m</text>

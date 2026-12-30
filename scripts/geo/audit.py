@@ -1,4 +1,4 @@
-"""Audit the playable grids against the DEM and PLATEAU layers. Produces a review index, not a sign-off."""
+"""Summarise the Aogashima DEM, imagery and footprints in 250 m sectors."""
 import csv
 import gzip
 import json
@@ -24,6 +24,7 @@ def audit():
         x,z=np.array(p).reshape(-1,2).mean(axis=0)/10
         buildings[(int(x//250),int(z//250))]+=1
     records=[]
+    bright=dark=0
     for j in range(-9,8):
         for i in range(-4,10):
             x,z=i*250,j*250
@@ -36,10 +37,13 @@ def audit():
             missing=holes[v//2:hi//2,u//2:right//2].sum()
             col=ortho[v:hi,u:right]
             mask=(grid>2)
-            valid=((col[:grid.shape[0]*2:2,:grid.shape[1]*2:2].max(axis=2)>1)&
-                   (col[:grid.shape[0]*2:2,:grid.shape[1]*2:2].min(axis=2)<253))
+            rgb=col[:grid.shape[0]*2:2,:grid.shape[1]*2:2]
+            white=int((mask & (rgb.min(axis=2)>=253)).sum())
+            black=int((mask & (rgb.max(axis=2)<=1)).sum())
+            bright+=white
+            dark+=black
             records.append([f'A{i+5:02d}-{j+10:02d}',x,z,round(float(grid.max()),2),
-                int(mask.sum()),int(missing),int((mask&~valid).sum()),buildings[i,j],
+                int(mask.sum()),int(missing),white+black,buildings[i,j],
                 int(roads[v:hi,u:right].astype(bool).sum()),'coast' if grid.min()<0 else 'land',' '.join(refs)])
     file=ROOT/'docs/terrain-audit.csv'
     with file.open('w') as f:
@@ -47,14 +51,14 @@ def audit():
         w.writerow(['sector','east_m','south_m','peak_m','land_samples_gt2m','interior_no_data','unknown_color_samples','buildings','road_px','type','source_grd50'])
         w.writerows(records)
     print(len(records),'sectors',len(areas),'sheets',sum(x[7] for x in records),'buildings')
-    print('Unknown ortho samples at elevations >2m:',sum(x[6] for x in records),'of',sum(x[4] for x in records))
+    print('Ortho samples above 2 m:',bright,'white,',dark,'black, total sampled',sum(x[4] for x in records))
     assert sum(x[7] for x in records)==len(footprints)
     def points(a,b):
         x,z=np.linspace(a,b,720).T
         r=np.rint((z-reg.z)/2-.5).astype(int)
         c=np.rint((x-reg.x)/2-.5).astype(int)
         return ' '.join(f'{k},{round(177-max(-25,min(float(h[y,x]),425))*.36,1)}' for k,(y,x) in enumerate(zip(r,c)))
-    # Eastings and southings in the simulator grid. Profiles use the same fixed scale.
+    # Both sections share a vertical scale. Fit each full horizontal span to 720 samples.
     with (ROOT/'docs/profiles.svg').open('w') as f:
         f.write('<svg xmlns="http://www.w3.org/2000/svg" width="820" height="540" viewBox="0 0 820 540">\n')
         f.write('<rect width="820" height="540" rx="9" fill="#092235"/>\n')
@@ -62,6 +66,8 @@ def audit():
                     ((-335,1230),(1750,-610),'三宝港 → 池之沢 → 東岸')]):
             f.write(f'<g transform="translate(64,{44+idx*246})" font-family="sans-serif" fill="white" font-size="13">\n')
             f.write(f'<text x="0" y="-9" font-size="16">{label}</text>\n')
+            distance=np.hypot(b[0]-a[0],b[1]-a[1])
+            f.write(f'<text x="720" y="-9" text-anchor="end">水平距離　0 〜 {distance:,.0f} m</text>\n')
             for alt in [0,100,200,300,400]:
                 y=177-alt*.36
                 f.write(f'<path d="M0 {y}H720" stroke="#708697" stroke-width=".6"/><text x="-11" text-anchor="end" y="{y+4}">{alt} m</text>\n')

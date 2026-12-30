@@ -1,7 +1,7 @@
 """Build a compact vegetation height field and road mask from the survey.
 Aogashima uses classified lidar returns. Hachijo uses an orthophoto-based estimate
 plus surveyed crown heights on the two high ridges.
-Run after bake.py. Raw point clouds never enter the public build.
+Run after bake.py and, for Hachijo, uplands.py. Only derived fields are distributed.
 """
 import argparse
 import gzip
@@ -16,7 +16,7 @@ from rasterio.features import rasterize
 from rasterio import Affine
 from shapely import Polygon
 
-from bake import REGIONS,REPORT,OUT,compress
+from bake import REGIONS,REPORT,OUT,compress,airfield_coordinates
 from fetch import CACHE
 from uplands import blend as upland_cover
 
@@ -106,10 +106,8 @@ def export(reg):
         estimated=upland_cover(estimated,green,ground,slope,step)
     x=reg.x+(np.arange(cols,dtype=np.float32)+.5)*step
     z=reg.z+(np.arange(rows,dtype=np.float32)[:,None]+.5)*step
+    u,v=airfield_coordinates(reg.name,x,z)
     if reg.name=='aoga':
-        angle=np.deg2rad(-14)
-        u=(x+55)*np.cos(angle)+(z+1231.2)*np.sin(angle)
-        v=-(x+55)*np.sin(angle)+(z+1231.2)*np.cos(angle)
         cleared=(np.abs(u)<25)&(np.abs(v)<32)
         hard=(np.abs(u)<18)&(np.abs(v)<27)
         # Mobile cranes, elevated ramps and stored fishing boats are not trees.
@@ -121,9 +119,6 @@ def export(reg):
         # Remove the summit masts and their maintenance pads from the canopy.
         towers=((x-4796.62)**2+(z+70465.25)**2<11**2)|((x-4820.86)**2+(z+70492.76)**2<7**2)
         estimated[towers]=0
-        angle=np.deg2rad(-20.48)
-        u=(x-2110)*np.cos(angle)+(z+73075)*np.sin(angle)
-        v=-(x-2110)*np.sin(angle)+(z+73075)*np.cos(angle)
         border=18*np.sin(.012*u)+10*np.sin(.041*u+.037*v)
         cleared=((np.abs(v-159)<78+border*.5)&(np.abs(u-222)<1140))|((np.abs(u)<224)&(v>-165+border)&(v<105))
         hard=((np.abs(v-159)<27)&(np.abs(u-222)<1070))|((np.abs(u)<100)&(v>-136)&(v<60))
@@ -144,9 +139,11 @@ def export(reg):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('island',choices=REGIONS)
-    parser.add_argument('--cache-only',action='store_true',help='process acquired lidar before the last download finishes')
+    parser.add_argument('--cache-only',action='store_true',help='cache available Aogashima lidar returns without exporting a cover map')
     args=parser.parse_args()
     if args.cache_only:
-        reg=REGIONS['aoga']
+        if args.island!='aoga':
+            parser.error('--cache-only requires aoga. Use uplands.py to cache Hachijo lidar.')
+        reg=REGIONS[args.island]
         lidar(reg,np.load(REPORT/'aoga-height.npy'),True)
     else:export(REGIONS[args.island])
