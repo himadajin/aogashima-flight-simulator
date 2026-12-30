@@ -22,7 +22,7 @@ interface Tile {
   pending:boolean
 }
 
-/** Only the closest four charts go to the shader. A small overlap in time avoids
+/** Only the closest four imagery tiles go to the shader. A small overlap in time avoids
  * re-fetching the same tile when hovering on a boundary. The full colour map
  * always remains underneath so a failed or cancelled download never creates a hole. */
 export class Detail {

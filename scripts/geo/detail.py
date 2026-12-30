@@ -102,6 +102,6 @@ def generate(reg,redo):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('region',choices=REGIONS)
-    parser.add_argument('--redo',action='store_true')
+    parser.add_argument('--redo',action='store_true',help='regenerate existing WebP tiles as well as missing ones')
     args=parser.parse_args()
     generate(REGIONS[args.region],args.redo)

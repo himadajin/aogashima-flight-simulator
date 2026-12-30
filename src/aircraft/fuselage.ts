@@ -17,7 +17,7 @@ export const skin:Section[]=[
   [7.62,.185,.113,.629],[7.89,.014,.247,.482],
 ]
 
-// This is a new livery. It keeps the island shuttle's blue underside and uses our own island marks.
+// Blue underside with custom island emblems.
 function livery(side:number,inner=false){
   const size=inner?2048:4096
   return drawTexture(size,size/4,c=>{
