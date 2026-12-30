@@ -2,7 +2,7 @@ import {WetGlass} from '../aircraft/windows'
 import {FrameBudget} from './budget'
 import {Aircraft} from '../aircraft/aircraft'
 import type {World} from '../graphics/world'
-import {Flight, NEUTRAL, STEP, type ControlMode, type Start} from '../sim/flight'
+import {Flight, NEUTRAL, STEP, type ControlMode, type Input, type Start} from '../sim/flight'
 import {FUEL,STANDARD_SEATS} from '../sim/load'
 import {clamp, localTime, skies, Weather, type Conditions} from '../sim/weather'
 import {CameraRig, CAMERAS, CYCLE, showcase, type View} from './camera'
@@ -53,8 +53,7 @@ export class Game {
   private interrupted=false
   private resolution=0
   private hiddenAtStart=false
-  // An inspection camera hook is assigned only by the development entry point.
-  inspect?:(game:Game)=>void
+  private declare overrideCamera?:()=>void
   constructor(readonly world:World,ui:HTMLElement,target:number){
     this.budget=new FrameBudget(target)
     this.flight=new Flight(world.terrain)
@@ -222,7 +221,7 @@ export class Game {
   depart(start:Start,recover=false){
     this.screen='flight'
     this.sum=0
-    this.inspect=undefined
+    if(import.meta.env.DEV)this.overrideCamera=undefined
     this.hideHUD=false
     this.approach.reset()
     if(recover)this.flight.recover()
@@ -424,9 +423,8 @@ export class Game {
       this.world.resize()
     }
   }
-  private flightStep(dt:number){
+  private flightStep(dt:number,input:Readonly<Input>,idleSeconds:number){
     const {flight:f,rig,weather:w,heli}=this
-    const input=this.input.value
     if(this.active&&this.screen==='flight'){
       this.sum+=dt
       const previousMode=f.mode
@@ -458,7 +456,7 @@ export class Game {
     heli.update(f,Math.min(this.sum/STEP,1),rig.inside)
     if(rig.inside)heli.furniture.update(f,w)
     rig.update(f,heli.root,this.current?0:dt,this.screen==='photo'?input:NEUTRAL)
-    this.hud?.update(f,w,rig,this.preferences.metric,this.sinceInput<3.6)
+    this.hud?.update(f,w,rig,this.preferences.metric,idleSeconds<3.6)
   }
   private tick=(time:number)=>{
     this.frameId=requestAnimationFrame(this.tick)
@@ -491,8 +489,8 @@ export class Game {
       f.simTime+=dt
       f.rotorAngle+=dt*f.frame.rpm*Math.PI/30
       heli.update(f,1,false)
-    }else this.flightStep(dt)
-    this.inspect?.(this)
+    }else this.flightStep(dt,this.input.value,this.sinceInput)
+    if(import.meta.env.DEV)this.overrideCamera?.()
     world.draw(w,heli.root.position,f.rotorSpeedRatio)
     if(heli.cabin.visible)this.glass.draw(world.renderer,world.camera,heli.root,f)
     if(this.current&&this.screen!=='title')this.sound.silence()
@@ -500,7 +498,15 @@ export class Game {
     if(this.capture)this.takePicture()
     if(++this.visibleFrames===2)document.body.dataset.ready='true'
   }
-  run(){this.frameId=requestAnimationFrame(this.tick)}
+  async start(){
+    if(import.meta.env.DEV){
+      const {inspection,exposeControls}=await import('../inspect')
+      exposeControls(this,this.flightStep.bind(this))
+      this.overrideCamera=inspection(this)
+    }
+    this.run()
+  }
+  private run(){this.frameId=requestAnimationFrame(this.tick)}
   stop(){cancelAnimationFrame(this.frameId);this.sound.silence()}
   interrupt(){
     this.interrupted=true

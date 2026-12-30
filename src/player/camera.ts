@@ -41,6 +41,8 @@ export class CameraRig {
   get inside(){return this.passenger||this.cockpit}
   get free(){return this.view==='free'}
   get height(){return this.camera.position.y}
+  // Requested look angles before smoothing, in radians.
+  get lookTarget(){return {offset:this.desiredOffset,tilt:this.desiredTilt}}
 
   switch(view:View){
     this.view=view

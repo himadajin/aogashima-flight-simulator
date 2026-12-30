@@ -114,6 +114,7 @@ export class Land {
   private loading=false
   private retry=0
   private readonly detail:Detail
+  declare readonly inspectDetail?:Detail['inspection']
   private readonly rotor:T.Vector4
   constructor(readonly field:HeightField,atmo:Atmosphere,sky:Sky,surfaces:Surfaces){
     const {g,patches}=gridPatch()
@@ -125,6 +126,7 @@ export class Land {
     g.setAttribute('edgeSteps',this.steps)
     this.map=heightTexture(field)
     this.detail=new Detail(field)
+    if(import.meta.env.DEV)this.inspectDetail=this.detail.inspection
     this.rotor=atmo.uniforms.uRotor.value
     this.rect=new T.Vector4(s.x,s.z,s.cols*s.step,s.rows*s.step)
     this.nodes=makeTree(field)

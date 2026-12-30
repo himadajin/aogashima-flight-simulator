@@ -44,6 +44,10 @@ export class Detail {
   private retry=0
   private loaded=false
   private readonly activeGrids=new Set<Tile>()
+  declare readonly inspection?:{
+    status:()=>{pending:boolean;images:number;grids:number}
+    finishFade:()=>void
+  }
   get spec(){return this.field.spec}
   constructor(readonly field:HeightField){
     // A single sampler for all four residuals leaves room for the colour,
@@ -57,6 +61,15 @@ export class Detail {
     a.needsUpdate=true
     this.uniforms.uFine={value:a}
     this.uniforms.uReliefRadius={value:field.relief.radius}
+    if(import.meta.env.DEV){
+      this.inspection={
+        status:()=>({
+          pending:[...this.tiles.values()].some(t=>t.pending||t.reliefPending),
+          images:this.resident.size,grids:this.activeGrids.size,
+        }),
+        finishFade:()=>{for(const tile of this.resident)tile.opacity=1},
+      }
+    }
   }
   async index(){
     if(this.loaded||performance.now()<this.retry)return

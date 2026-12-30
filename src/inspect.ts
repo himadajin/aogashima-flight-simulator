@@ -1,7 +1,7 @@
 import {Euler,Vector3} from 'three'
 import {CAMERAS,type View} from './player/camera'
 import type {Game} from './player/game'
-import {STARTS,type Start,type ControlMode} from './sim/flight'
+import {STARTS,NEUTRAL,type Input,type Start,type ControlMode} from './sim/flight'
 import {MODES} from './ui/hud'
 import {DEG,skies,type Sky} from './sim/weather'
 
@@ -9,8 +9,6 @@ import {DEG,skies,type Sky} from './sim/weather'
 export function inspection(game:Game){
   const o=new URLSearchParams(location.search)
   const {world,weather:w,heli,flight:f,rig}=game
-  // Keep short field names local to the development bridge used by scripts/qa.
-  Object.assign(window,{world,game:Object.assign(game,{p:game.preferences,f,w}),weather:w})
   const point=(key:string,fallback:string)=>new Vector3().fromArray((o.get(key)||fallback).split(',').map(Number))
   const start=o.get('start') as Start, view=o.get('view') as View
   if(o.has('hour'))w.config.hour=Number(o.get('hour'))
@@ -36,7 +34,7 @@ export function inspection(game:Game){
   const rotation=point('rotate','0,0,0').multiplyScalar(DEG)
   const offset=point('cam','-12,2,-10')
   const focalPoint=point('target','0,0,1')
-  game.inspect=()=>{
+  return ()=>{
     document.getElementById('base')!.style.display='none'
     document.getElementById('toast')!.style.display='none'
     cam.fov=Number(o.get('fov')||(o.has('heli')?34:52))
@@ -59,4 +57,16 @@ export function inspection(game:Game){
     if(o.has('elapsed'))w.elapsed=Number(o.get('elapsed'))
     w.update(0,cam.position.x,cam.position.y,cam.position.z)
   }
+}
+
+export function exposeControls(game:Game,advance:(dt:number,input:Readonly<Input>,idleSeconds:number)=>void){
+  const {world,weather,flight,rig}=game
+  // Manual frames use the same player update as live input, without editing
+  // the keyboard, touch or gamepad state.
+  const inspection={
+    terrain:(island:keyof typeof world.islands)=>world.islands[island].inspectDetail,
+    step:(seconds:number,input=NEUTRAL,idleSeconds=0)=>advance(seconds,input,idleSeconds),
+    controls:()=>({...game.input.value,...rig.lookTarget,zoom:rig.zoom,mode:flight.mode}),
+  }
+  Object.assign(window,{world,game,weather,inspection})
 }

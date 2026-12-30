@@ -27,31 +27,31 @@ try{
     })
     for(const [trial,start,sign,hour] of [['A','hachi',-1,10.25],['B','aoga',1,18.35]]){
       const reading=await page.evaluate(async({start,sign,hour})=>{
-        const {game,world}=window
-        const {f,w,heli}=game
+        const {game,world,inspection}=window
+        const {flight:f,weather:w,heli}=game
         w.elapsed=0
         w.offset.set(0,0,0)
         Object.assign(w.config,{hour,day:202,rate:1,sky:'fair',windSpeed:0})
         game.depart(start)
         game.action('destination-'+start)
-        game.flightStep(0)
-        const render=()=>world.draw(w,heli.root.position,f.rotorRPM)
-        const detail=world.islands[start].detail
+        inspection.step(0)
+        const render=()=>world.draw(w,heli.root.position,f.rotorSpeedRatio)
+        const detail=inspection.terrain(start)
         // Warm the nearby ground textures without advancing physics.
         for(let i=0;i<90;i++){
           render()
           await new Promise(requestAnimationFrame)
-          if(i>10&&detail.resident.size&&detail.activeGrids.size&&
-            ![...detail.tiles.values()].some(t=>t.pending||t.reliefPending))break
+          const {images,grids,pending}=detail.status()
+          if(i>10&&images&&grids&&!pending)break
         }
-        if(!detail.resident.size||!detail.activeGrids.size)throw Error('Missing near terrain')
+        const {images,grids}=detail.status()
+        if(!images||!grids)throw Error('Missing near terrain')
         // Lift, lean, ease off the collective, release both sticks.
         for(let i=0;i<190;i++){
           const t=i/30
           const lift=t<2.5?.67:t>3.9&&t<5.8?-.38:0
           const right=t>3&&t<4.45?sign*.55:0
-          Object.assign(game.input.value,{forward:0,yaw:0,lift,right})
-          game.flightStep(1/30)
+          inspection.step(1/30,{forward:0,yaw:0,lift,right})
         }
         document.querySelector('#toast').style.display='none'
         render()

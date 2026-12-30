@@ -60,7 +60,7 @@ try{
      camera.near=.16;camera.aspect=1;camera.fov=85;camera.updateProjectionMatrix()
      camera.rotation.set(-Math.PI/2,0,0)
      camera.updateMatrixWorld()
-     w.atmo.update(g.w,camera.position,.82,camera.position,1)
+     w.atmo.update(g.weather,camera.position,.82,camera.position,1)
      const view=()=>terrainView(land.field.spec,mat.uniforms,camera.position)
      for(let i=0;i<180;i++){
        land.update(camera,.82)

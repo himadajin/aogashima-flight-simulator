@@ -48,8 +48,7 @@ async function start(){
     ui.inert=false
     game.restore()
   })
-  if(import.meta.env.DEV)(await import('./inspect')).inspection(game)
-  game.run()
+  await game.start()
 }
 start().catch(error=>{
   console.error(error)
