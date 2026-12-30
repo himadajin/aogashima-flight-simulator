@@ -1,5 +1,5 @@
 """Compare the release terrain at every survey centre, not at the
-vertices used to fit the heightfield. Run scripts/qa/elevations.ts first.
+vertices used to fit the heightfield. Run audit.py and scripts/qa/elevations.ts first.
 """
 import csv
 import gzip
@@ -9,7 +9,7 @@ from rasterio.features import shapes
 from shapely.geometry import shape
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
-from bake import REPORT, ROOT, OUT, REGIONS
+from bake import REPORT, OUT, REGIONS
 from relief import load
 
 reg=REGIONS['aoga']
@@ -18,7 +18,8 @@ land=source>0
 base,play=(np.memmap(REPORT/f'aoga-{name}.f32',mode='r',dtype='<f4',shape=land.shape)
            for name in ('base','play'))
 cover=np.frombuffer(gzip.decompress((OUT/'aoga-cover.bin').read_bytes()),dtype='uint8').reshape(2048,1536)
-reference=list(csv.DictReader((ROOT/'docs/terrain-audit.csv').open()))
+with (REPORT/'terrain-audit.csv').open() as audit:
+    reference=list(csv.DictReader(audit))
 assert np.isfinite(base).all() and np.isfinite(play).all()
 
 
@@ -86,7 +87,7 @@ def chart(rows):
     display.append('<path d="M0 170v5h90v-5" stroke="white" fill="none"/><text y="195">500 m</text>')
     display.append('<text y="248">A ＋ 区画番号で</text><text y="269">台帳を参照</text></g>')
     display.append('<text x="50" y="892" font-size="13">東京都デジタルツイン 島しょ地域点群データを加工　CC BY 4.0</text></g></svg>')
-    (ROOT/'docs/coverage.svg').write_text('\n'.join(display)+'\n')
+    (REPORT/'coverage.svg').write_text('\n'.join(display)+'\n')
 
 
 def run():
@@ -127,7 +128,7 @@ def run():
     print(json.dumps(summary,indent=2))
     print('Largest deviations by sector',sorted(highpoints,reverse=True)[:6])
     (REPORT/'comparison.json').write_text(json.dumps(summary,indent=2)+'\n')
-    with (ROOT/'docs/terrain-comparison.csv').open('w') as f:
+    with (REPORT/'terrain-comparison.csv').open('w') as f:
         writer=csv.DictWriter(f,fieldnames=list(rows[0]),lineterminator='\n')
         writer.writeheader()
         writer.writerows(rows)
