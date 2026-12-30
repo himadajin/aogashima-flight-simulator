@@ -1,5 +1,6 @@
 /** Use Chrome's touch protocol, then read the input and camera state through
  * the Vite-only inspector. No synthetic clicks on the game's own buttons. */
+import {DEV_URL} from './checks.ts'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 
@@ -8,7 +9,7 @@ try{
   const page=await browser.newPage({hasTouch:true,isMobile:true,deviceScaleFactor:2,viewport:{width:844,height:390}})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(process.argv[2]??'http://127.0.0.1:5188/')
+  await page.goto(process.argv[2]??DEV_URL)
   await page.waitForSelector('body[data-ready=true]',{state:'attached',timeout:30000})
   await page.locator('[data-act=depart]').tap()
   await page.locator('#hud').waitFor()

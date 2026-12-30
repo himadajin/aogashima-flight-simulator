@@ -1,10 +1,12 @@
 /** End-to-end checks via real DOM actions. Works on a static Pages subpath. */
+import {DEV_URL,isTouch,siteOutput} from './checks.ts'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {chromium,webkit,firefox} from 'playwright-core'
-const [engine='chrome',site='http://127.0.0.1:5188/',kind='desktop']=process.argv.slice(2)
-const touch=kind!=='desktop'
-const out='.cache/qa/'+engine+'-'+kind
+const [engine='chrome',site=DEV_URL,kind='desktop']=process.argv.slice(2)
+assert(['chrome','chromium','webkit','firefox'].includes(engine),'Unknown browser engine')
+const touch=isTouch(kind)
+const out=siteOutput(site,engine+'-'+kind)
 await mkdir(out,{recursive:true})
 const browser=await ({chrome:chromium,chromium,webkit,firefox})[engine].launch({
   headless:true,
@@ -163,7 +165,7 @@ try{
     await tick(4)
     assert.equal(await mode(),'route')
     if(!touch){
-      for(const [key,name] of Object.entries({1:'chase',2:'pilot',3:'copilot',4:'port',5:'starboard',6:'nose',7:'tail',8:'gear',9:'ground',0:'cinema'})){
+      for(const [key,name] of Object.entries({1:'chase',2:'pilot',3:'copilot',4:'left',5:'right',6:'nose',7:'tail',8:'gear',9:'ground',0:'cinema'})){
         await page.keyboard.press(key)
         await tick()
         await shot(name)

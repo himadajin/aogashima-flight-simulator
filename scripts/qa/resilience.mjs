@@ -1,12 +1,13 @@
 /** Real Chrome, uninstrumented production bundle. Interrupt resources, GPU,
  * input devices and storage at the browser boundary, then resume via the UI. */
+import {STATIC_URL,siteOutput} from './checks.ts'
 import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
-const url=process.argv[2]??'http://127.0.0.1:5189/aogashima-flight-simulator/'
+const url=process.argv[2]??STATIC_URL
 const browser=await chromium.launch({channel:'chrome',args:['--enable-webgl']})
-const out='.cache/qa/resilience'
+const out=siteOutput(url,'resilience')
 await mkdir(out,{recursive:true})
 const errors=[]
 try{

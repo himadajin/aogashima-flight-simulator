@@ -178,7 +178,9 @@ test('indicated speed and guidance use the same wind and density as the airframe
   assert.equal(f.indicatedSpeed,f.targetIndicatedSpeed)
 })
 
-test('all three tyres settle within 5 cm of the painted surface at both pads',()=>{
+test('three tyres settle within 5 cm of terrain plus the pavement offset at both pads',()=>{
+  // Site.surface raises the painted overlay 15 mm above the contact mesh.
+  const pavementOffsetM=.015
   for(const start of ['aoga','hachi'] as const)for(const passengers of [0,5,9]){
     const {flight:f,tick}=flightAt(start,12)
     f.passengers=passengers
@@ -190,7 +192,7 @@ test('all three tyres settle within 5 cm of the painted surface at both pads',()
         const tire=leg.clone()
         tire.y+=f.compression[i]
         tire.applyQuaternion(f.quaternion).add(f.position)
-        const error=tire.y-terrain.height(tire.x,tire.z)-.015
+        const error=tire.y-terrain.height(tire.x,tire.z)-pavementOffsetM
         assert(Math.abs(error)<.05,start+' wheel '+i+' offset '+error)
       }
     }

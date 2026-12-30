@@ -1,6 +1,7 @@
 /** Same 30 s takeoff inputs on desktop and touch followed by short cuts from
  * the playable scenarios. Real fixed steps, cameras, scene and sound. The cut
  * between flights skips time, individual shots run at normal speed. */
+import {DEV_URL,isTouch} from './checks.ts'
 import assert from 'node:assert/strict'
 import {writeFile,mkdir} from 'node:fs/promises'
 import {spawn} from 'node:child_process'
@@ -33,14 +34,14 @@ async function prepare({fps,hz,length,touch,board}){
   const {game,world}=window
   const {f,rig,w,heli}=game
   game.stop()
+  const {terrainView}=await import('/scripts/qa/terrain-view.ts')
   await document.fonts.ready
   const {showcase}=await import('/src/player/camera.ts')
   const {FlightMix}=await import('/src/player/sound.ts')
   const audio=board?null:new OfflineAudioContext(2,hz*length,hz)
   const mix=audio?new FlightMix(audio):null
   if(mix)await mix.ready
-  const step=1/120
-  const neutral={forward:0,right:0,lift:0,yaw:0}
+  const {STEP:step,NEUTRAL:neutral}=await import('/src/sim/flight.ts')
   let clock=0
   game.sound.contact=v=>mix?.contact(v,clock)
   game.p.graphics=touch?'auto':'high'
@@ -90,7 +91,7 @@ async function prepare({fps,hz,length,touch,board}){
       }
       if(scene.route)f.setMode('route')
       w.update(0,f.position.x,f.position.y,f.position.z)
-      for(let i=0;i<advance*120;i++){
+      for(let i=0;i<advance/step;i++){
         w.update(step,f.position.x,f.position.y,f.position.z)
         f.step(neutral,step,w)
       }
@@ -106,12 +107,16 @@ async function prepare({fps,hz,length,touch,board}){
     document.querySelector('#toast').style.display='none'
     document.querySelector('#base').style.display=name==='title'||scene.controls?'':'none'
     world.sky.invalidate()
-    // Warm the new render targets and let nearby detail tiles settle without
-    // advancing simulation time. Screenshots must never depend on download order.
-    for(let k=0;k<18;k++){
+    // Warm the render targets for a fixed number of frames with physics paused.
+    // Record the active layers because slow downloads can outlast this interval.
+    const frames=18
+    for(let k=0;k<frames;k++){
       render()
       await new Promise(r=>requestAnimationFrame(r))
     }
+    const terrain=Object.values(world.islands).map(land=>
+      terrainView(land.field.spec,land.mesh.material.uniforms,world.camera.position))
+    return {name,frames,terrain}
   }
   window.sample=({scene,frame,index,capture})=>{
     const t=frame/fps,dt=1/fps
@@ -158,18 +163,17 @@ async function prepare({fps,hz,length,touch,board}){
 }
 
 async function record(browser,device){
-  assert(['desktop','touch'].includes(device))
-  const touch=device==='touch'
+  const touch=isTouch(device)
   const prefix=out+'/'+device
   const errors=[]
   const page=await browser.newPage({hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1,
     viewport:touch?{width:844,height:390}:{width:1920,height:1080}})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,240))})
-  const trace=[]
+  const trace=[],warmup=[]
   let encoder,done
   try{
-    await page.goto('http://127.0.0.1:5188/')
+    await page.goto(DEV_URL)
     await page.waitForSelector('body[data-ready=true]',{state:'attached',timeout:30000})
     await page.evaluate(prepare,{fps,hz,length,touch,board})
     if(!board){
@@ -181,7 +185,7 @@ async function record(browser,device){
     let index=0,shots=0
     for(const scene of scenes){
       const start=Date.now()
-      await page.evaluate(s=>window.cue(s),scene)
+      warmup.push(await page.evaluate(s=>window.cue(s),scene))
       const n=scene.duration*fps
       const picks=windowRun?Array.from({length:24},(_,i)=>(i*5+2)*fps):scene.controls?[2,10,17,25].map(s=>s*fps):[4,Math.floor(n/2),n-3]
       for(let frame=0;frame<n;frame++,index++){
@@ -196,7 +200,7 @@ async function record(browser,device){
       console.log(device,scene.name,index+' frames',((Date.now()-start)/1000).toFixed(1)+' s')
     }
     const file=prefix+(board?'-board':'')+'.json'
-    const result={device,fps,length,scenes,trace}
+    const result={device,fps,length,scenes,trace,warmup}
     if(windowRun){
       result.turn=await page.evaluate(()=>window.turn)
       assert(result.turn>130&&result.turn<195,'No automatic turn near the island')

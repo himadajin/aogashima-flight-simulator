@@ -1,11 +1,12 @@
 /** Replay two opposite descents. Compare rendered cue positions with the
  * helicopter's body-relative motion and the actual pad, then save two
  * unlabelled scenes for the first-play test. Run against the dev server. */
+import {DEV_URL} from './checks.ts'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
 
-const base=process.argv[2]??'http://127.0.0.1:5188/'
+const base=process.argv[2]??DEV_URL
 const out='.cache/qa/drift'
 await mkdir(out,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',args:['--enable-webgl']})

@@ -3,11 +3,16 @@ import assert from 'node:assert/strict'
 import {terrainFixture} from './fixtures'
 import {decodeHeights,GRIDS, HELIPORT} from '../src/world/terrain'
 const world=terrainFixture()
-test('Tokyo survey landmarks in metres',()=>{
-  assert.ok(Math.abs(world.height(-163,-189)-421)<1)
-  assert.ok(Math.abs(world.height(188,-75588)-857)<1)
-  assert.ok(world.height(0,-32000)<0)
-  assert.ok(Math.abs(world.height(-6732,-74172)-616)<1)
+test('base terrain matches summit samples and the channel stays below sea level',()=>{
+  // Rounded regression samples of the baked Tokyo grids, in simulator metres.
+  for(const [site,x,z,elevation] of [
+    ['Aogashima rim',-163,-189,421],
+    ['Hachijo Fuji',188,-75588,857],
+    ['Hachijo Kojima summit',-6732,-74172,616],
+  ] as const){
+    assert.ok(Math.abs(world.height(x,z)-elevation)<1,site)
+  }
+  assert.ok(world.height(0,-32000)<0,'open water between the islands')
 })
 test('pad and collision surface agree within 5 cm',()=>{
   const {x,z,y}=HELIPORT

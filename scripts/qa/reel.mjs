@@ -1,5 +1,6 @@
 /** Render review reels from deterministic flight steps and a DEM-following
  * survey camera. Requires ffmpeg, local Chrome and the development server. */
+import {DEV_URL} from './checks.ts'
 import {chromium} from 'playwright-core'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -7,15 +8,16 @@ import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {performance} from 'node:perf_hooks'
 
-const plans={
+const capturePresets={
   dawn:{hour:5.71,sky:'fair',dir:-1,wind:4,view:'pilot'},
   day:{hour:12.75,sky:'clear',dir:1,wind:8,view:'chase'},
   dusk:{hour:18.22,sky:'fair',dir:-1,wind:6,view:'cinema'},
   night:{hour:21.5,sky:'fair',dir:1,wind:6,view:'copilot'},
 }
-const url=process.env.GAME_URL??'http://127.0.0.1:5188/'
+const url=DEV_URL
 const fps=24
-const tasks=process.argv.length>2?process.argv.slice(2):Object.keys(plans)
+const tasks=process.argv.length>2?process.argv.slice(2):Object.keys(capturePresets)
+for(const name of tasks)assert(Object.hasOwn(capturePresets,name),'Expected dawn, day, dusk or night')
 const directory='.cache/qa/reels'
 await mkdir(directory,{recursive:true})
 const launch=()=>chromium.launch({channel:'chrome',headless:true,args:['--enable-webgl']})
@@ -27,14 +29,14 @@ try{
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,420))})
  await page.goto(url)
  await page.waitForSelector('body[data-ready=true]',{state:'attached',timeout:45000})
- await page.evaluate(fps=>{
+ await page.evaluate(async fps=>{
     game.stop()
+    const {STEP,NEUTRAL:input}=await import('/src/sim/flight.ts')
     const {w,heli,rig,f}=game
     const cam=world.camera
     const g=world.terrain.aoga
     world.quality=.66
     world.resize()
-    const input={right:0,forward:0,yaw:0,lift:0}
     const count=720
     const tau=2*Math.PI
     const center=[405,-107]
@@ -60,11 +62,11 @@ try{
       const r=margin+at(curve,j)*(j+1-p)+at(curve,j+1)*(p-j)
       return [center[0]+r*Math.sin(bearing),center[1]-r*Math.cos(bearing)]
     }
-    let plan
+    let preset
     const draw=()=>world.draw(w,heli.root.position,heli.root.visible?f.rotorRPM:0)
     const position=(a,step,pass)=>{
       let [x,z]=location(a,pass?265+2800*(1-step):187)
-      const [u,v]=location(a+(pass?0:plan.dir*.167),pass?-400:-84)
+      const [u,v]=location(a+(pass?0:preset.dir*.167),pass?-400:-84)
       cam.position.set(x,pass?654-510*step:82+23*Math.cos(a*4),z)
       cam.lookAt(u,pass?136:95+22*Math.sin(a*2),v)
       cam.near=.165;cam.fov=pass?45:62;cam.updateProjectionMatrix()
@@ -72,16 +74,16 @@ try{
       if(world.terrain.height(x,z)+15>cam.position.y)throw Error('Survey camera below clearance')
     }
     window.startSegment=async (params,label)=>{
-      plan=params
+      preset=params
       w.elapsed=0
       w.offset.set(0,0,0)
-      Object.assign(w.config,{hour:plan.hour,rate:1,day:202,sky:plan.sky,windSpeed:plan.wind,windFrom:233})
+      Object.assign(w.config,{hour:preset.hour,rate:1,day:202,sky:preset.sky,windSpeed:preset.wind,windFrom:233})
       f.reset('approach')
       f.setMode('route')
       if(label==='landing'){
         w.update(0,f.position.x,f.position.y,f.position.z)
         heli.root.visible=true
-        rig.switch(plan.view)
+        rig.switch(preset.view)
         heli.update(f,1,rig.inside)
         if(rig.inside)heli.furniture.update(f,w)
         rig.update(f,heli.root,0,input)
@@ -100,11 +102,10 @@ try{
     }
     window.captureFrame=async (label,index,n)=>{
       if(label==='landing'){
-        const dt=1/120
         const ticks=f.agl>18?25:10
         for(let i=0;i<ticks;i++){
-          w.update(dt,f.position.x,f.position.y,f.position.z)
-          f.step(input,dt,w)
+          w.update(STEP,f.position.x,f.position.y,f.position.z)
+          f.step(input,STEP,w)
           if(f.failed)throw Error(f.failed+' at '+f.simTime)
         }
         for(const e of f.events)if(e.type==='contact')rig.impact(e.strength)
@@ -112,11 +113,11 @@ try{
         if(rig.view!=='ground'&&f.agl<12)rig.switch('ground')
         heli.update(f,1,rig.inside)
         if(rig.inside)heli.furniture.update(f,w)
-        rig.update(f,heli.root,ticks*dt,input)
+        rig.update(f,heli.root,ticks*STEP,input)
       }else{
         const pass=label!=='coast'
         const t=index/(n-1)
-        position(pass?+label*Math.PI/2:plan.dir*tau*t,t,pass)
+        position(pass?+label*Math.PI/2:preset.dir*tau*t,t,pass)
       }
       draw()
       const gl=world.renderer.getContext()
@@ -126,8 +127,7 @@ try{
     }
  },fps)
  for(const name of tasks){
-    const plan=plans[name]
-    assert.ok(plan,'Expected dawn, day, dusk or night')
+    const preset=capturePresets[name]
     const times=[]
     const destination=directory+'/'+name
     const ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-nostdin','-y',
@@ -140,7 +140,7 @@ try{
       const started=performance.now()
       const segments=name==='day'?['0','1','2','3','coast','landing']:['coast','landing']
       for(const label of segments){
-        await page.evaluate(({plan,label})=>startSegment(plan,label),{plan,label})
+        await page.evaluate(({preset,label})=>startSegment(preset,label),{preset,label})
         const n=fps*(label==='landing'?39:label==='coast'?22:4)
         let grounded=0,latest
         const first=frames
@@ -156,7 +156,7 @@ try{
         times.push(record)
         console.log(name,label,record.frames,record.renderSeconds+' s')
       }
-      await writeFile(destination+'.json',JSON.stringify({fps,plan,times},null,2)+'\n')
+      await writeFile(destination+'.json',JSON.stringify({fps,plan:preset,times},null,2)+'\n')
     }finally{
       ff.stdin.end()
       const [code]=await done
