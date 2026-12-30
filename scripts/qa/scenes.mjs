@@ -1,8 +1,9 @@
 /** Short per-view presentation and draw statistics using Vite's dev hook. */
+import {DEV_URL,isTouch} from './checks.ts'
 import {chromium} from 'playwright-core'
 import {mkdir,writeFile} from 'node:fs/promises'
-const [device='desktop',url='http://127.0.0.1:5188/']=process.argv.slice(2)
-const touch=device==='touch'
+const [device='desktop',url=DEV_URL]=process.argv.slice(2)
+const touch=isTouch(device)
 const browser=await chromium.launch({channel:'chrome',args:['--enable-webgl']})
 const viewport=touch?{width:844,height:390}:{width:1440,height:810}
 const out='.cache/qa'
@@ -44,7 +45,7 @@ try{
       const r=world.renderer,{render,memory}=r.info
       const mean=samples.reduce((a,b)=>a+b,0)/samples.length
       return {key,sky,view,hour,q:world.quality,frames:samples.length,mean,fps:1000/mean,
-        median:samples[119],p95:samples[227],max:samples.at(-1),
+        median:samples[Math.floor(.5*(samples.length-1))],p95:samples[Math.floor(.95*(samples.length-1))],max:samples.at(-1),
         triangles:render.triangles,draws:render.calls,textures:memory.textures,geometries:memory.geometries,
         canvas:[r.domElement.width,r.domElement.height],heap:performance.memory?.usedJSHeapSize}
     },{key,sky,view,hour})

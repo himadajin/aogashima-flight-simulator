@@ -5,8 +5,9 @@ import {gunzipSync} from 'node:zlib'
 import {terrainFixture} from '../../tests/fixtures'
 import {reliefKey} from '../../src/world/relief'
 
+const id=process.argv[2]??'aoga'
+if(id!=='aoga'&&id!=='hachi')throw Error('Expected aoga or hachi')
 const world=terrainFixture()
-const id=process.argv[2]==='hachi'?'hachi':'aoga'
 const land=world[id],spacing=land.relief.spacing
 const grid=land.spec
 const output='.cache/reports'

@@ -3,7 +3,7 @@ import {add,box,drawTexture,finish,ink,rod,oval} from '../aircraft/parts'
 import {Site} from './site'
 import {aogaPaint,hachiPaint} from './markings'
 import {random} from '../graphics/atmosphere'
-import {HELIPORT} from '../world/terrain'
+import {AIRPORT_ORIGIN,HELIPORT} from '../world/terrain'
 import type {World} from '../graphics/world'
 
 const enamel=finish(0xe3e5e0,.51,.14),steel=finish(0x747e84,.53,.55)
@@ -12,8 +12,6 @@ const ocean=finish(0x32779c,.29,.32),rubber=finish(0x192126,.78)
 const contact=new T.MeshBasicMaterial({color:0x020812,transparent:true,opacity:.29,depthWrite:false})
 const light=ink(0xffefd3),teal=finish(0x408480,.38)
 const windowMat=finish(0x254458,.15,.51)
-
-export const PORTICO={x:2110,z:-73075,y:88.9,bearing:-20.48}
 
 function wallSign(g:T.Group,at:[number,number,number],width:number,height:number,name:string,
   bg:string,front:string,reverse=false){
@@ -203,7 +201,7 @@ function terminal(site:Site){
     van(site,x,[-154.5,-142.5,-129.5,-118.5][i%4],0,[steel,ocean,enamel,enamel,black][Math.floor(rng()*5)])
   }
 }
-function airport(site:Site){
+function buildAirport(site:Site){
   hachiPaint(site)
   terminal(site)
   site.windsock(-617,101,7.4)
@@ -257,9 +255,9 @@ function airport(site:Site){
 const yellowCase=finish(0xd79827)
 
 export function airfields(w:World){
-  const a=new Site(w.terrain.aoga,HELIPORT,w.surfaces,w.atmo,w.obstacles)
-  const b=new Site(w.terrain.hachi,PORTICO,w.surfaces,w.atmo,w.obstacles)
-  buildHeliport(a)
-  airport(b)
-  return [a,b]
+  const heliport=new Site(w.terrain.aoga,HELIPORT,w.surfaces,w.atmo,w.obstacles)
+  const airport=new Site(w.terrain.hachi,AIRPORT_ORIGIN,w.surfaces,w.atmo,w.obstacles)
+  buildHeliport(heliport)
+  buildAirport(airport)
+  return {heliport,airport}
 }

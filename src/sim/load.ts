@@ -2,8 +2,11 @@
  * station and trim datum are tuning values, not operational limits. */
 export const ROWS=[-.977,-.120,.686] as const
 export const SEAT_X=.596
-export const FUEL={min:200,max:1200,step:20,standard:720}
+// min/max constrain the departure slider. The flight uses a lower reserve.
+export const FUEL={min:200,max:1200,step:20,standard:720,reserveKg:80}
 export const PERSON_KG=82
+// Bits 0–2 are the front row (left to right), 3–5 the middle and 6–8 the rear.
+// Allocate the centre first and then opposing seats to balance a given count.
 const order=[4,0,8,2,6,3,5,1,7]
 export const FULL_CABIN=(1<<order.length)-1
 export function standardSeats(count:number){

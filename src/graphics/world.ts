@@ -11,7 +11,7 @@ import {airfields} from '../scenery/airfields'
 import type {Site} from '../scenery/site'
 import {ObstaclesGrid} from '../world/obstacles'
 import {Environment} from './environment'
-import {Terrain} from '../world/terrain'
+import {islandAt,Terrain} from '../world/terrain'
 import type {Weather} from '../sim/weather'
 import {Cover} from '../world/cover'
 import {Vegetation} from '../scenery/foliage'
@@ -41,6 +41,7 @@ export class World {
   readonly obstacles=new ObstaclesGrid()
   readonly traffic=new MaritimeTraffic(this.obstacles)
   readonly ships=new Seascape(this.traffic)
+  private airfields!:ReturnType<typeof airfields>
   sites:Site[]=[]
   towns:Town[]=[]
   lamps?:T.Points
@@ -70,24 +71,30 @@ export class World {
     this.scene.add(this.ships.group,a.mesh,b.mesh,this.sea.mesh,this.rain.mesh,this.sunlight,this.sunlight.target,this.ambient)
     this.resize()
   }
-  async load(advance=()=>{}){
-    const track=async<T>(task:Promise<T>)=>{
-      const result=await task
-      advance()
-      return result
+  async load(progress?:(done:number,total:number)=>void){
+    let done=0,total=0
+    const track=<T>(task:Promise<T>)=>{
+      total++
+      return task.then(result=>{
+        progress?.(++done,total)
+        return result
+      })
     }
-    // A cover needs its city, but neither island needs to wait for the
-    // other's downloads. The high-resolution map retains the low fallback.
-    const cities=[this.terrain.aoga,this.terrain.hachi].map(async field=>{
-      const city=await track(readCity(field,this.obstacles))
-      const cover=await track(Cover.load(field,city))
-      return {city,cover}
+    // Register every request before awaiting any of them. Each cover waits
+    // for its own city, and the detailed map waits for its fallback.
+    const cities=[this.terrain.aoga,this.terrain.hachi].map(field=>{
+      const city=track(readCity(field,this.obstacles))
+      const cover=track(city.then(buildings=>Cover.load(field,buildings)))
+      return Promise.all([city,cover]).then(([city,cover])=>({city,cover}))
     })
-    const [islands]=await Promise.all([
+    const overview=track(this.islands.aoga.texture(false))
+    const assets=Promise.all([
       Promise.all(cities),track(this.surfaces.load()),track(this.sea.load()),
-      track(this.islands.aoga.texture(false)).then(()=>track(this.islands.aoga.texture(true))),
+      track(overview.then(()=>this.islands.aoga.texture(true))),
       track(this.islands.hachi.texture(false)),
     ])
+    progress?.(0,total)
+    const [islands]=await assets
     const buildings=islands.map(i=>i.city),covers=islands.map(i=>i.cover)
     for(const cover of covers)this.islands[cover.field.spec.id].mesh.material.uniforms.uBiomes.value=cover.texture
     this.coast=new Coast(this)
@@ -104,7 +111,8 @@ export class World {
     this.scene.add(this.lamps)
     this.fittings=new Fittings(this,buildings)
     this.scene.add(this.fittings.group)
-    this.sites=[...airfields(this),radioMast(this),port(this),...communities(this),...hachijoLandmarks(this)]
+    this.airfields=airfields(this)
+    this.sites=[this.airfields.heliport,this.airfields.airport,radioMast(this),port(this),...communities(this),...hachijoLandmarks(this)]
     for(const s of this.sites){
       this.scene.add(s.root)
       shade.capture(s.fixed)
@@ -146,12 +154,12 @@ export class World {
     if(afterDark)this.sunlight.color.setRGB(.524,.715,1)
     else this.sunlight.color.setRGB(1,1-weather.lowSun*.58,1-weather.lowSun*.85)
     if(this.lamps)this.lamps.visible=weather.daylight<.89
-    const apron=1-T.MathUtils.smoothstep(body.distanceToSquared(this.sites[1].center),120*120,360*360)
-    const pad=1-T.MathUtils.smoothstep(body.distanceToSquared(this.sites[0].center),30*30,90*90)
+    const apron=1-T.MathUtils.smoothstep(body.distanceToSquared(this.airfields.airport.center),120*120,360*360)
+    const pad=1-T.MathUtils.smoothstep(body.distanceToSquared(this.airfields.heliport.center),30*30,90*90)
     this.ambient.intensity=.202+weather.daylight*1.076+(1-weather.daylight)*(.294*apron+.227*pad)
     islands.aoga.update(cam,this.quality)
     islands.hachi.update(cam,this.quality)
-    this.sea.nearest(cam.position.z<-35000?islands.hachi:islands.aoga,r,cam,this.quality)
+    this.sea.nearest(islands[islandAt(cam.position.z)],r,cam,this.quality)
     this.fittings?.update(cam,this.quality)
     this.rain.update(weather,cam.position,this.quality)
     this.coast?.update(cam,r.domElement.height)

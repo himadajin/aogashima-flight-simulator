@@ -1,21 +1,26 @@
 /** Check a first visit, a warm visit, and (with --update after a new build)
  * the transition to new hashed assets, using the same isolated browser profile.
- * Pass --files to download the release payload once and compare every byte. */
+ * With --files, compare each file in local dist to its URL (up to three attempts). */
+import {STATIC_URL,siteOutput,READY_TRANSFER_BYTES} from './checks.ts'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
-import {readFile,writeFile,mkdir,mkdtemp,readdir} from 'node:fs/promises'
+import {readFile,writeFile,mkdir,mkdtemp,readdir,stat} from 'node:fs/promises'
 import path from 'node:path'
 
 const args=process.argv.slice(2)
-const url=new URL(args.find(a=>!a.startsWith('--'))??'http://127.0.0.1:5189/aogashima-flight-simulator/')
+const url=new URL(args.find(a=>!a.startsWith('--'))??STATIC_URL)
 assert(url.pathname.endsWith('/'))
-const root='.cache/qa/pages-'+url.hostname
+const root=siteOutput(url,'pages')
 const update=args.includes('--update')
 const report=root+'/'+(update?'update':'initial')
 await mkdir(root,{recursive:true})
 const previous=update?JSON.parse(await readFile(root+'/initial.json','utf8')):null
-if(previous)assert.equal(previous.url,url.href)
-const profile=previous?.profile??await mkdtemp(path.resolve(root,'profile-'))
+if(previous){
+  assert.equal(previous.url,url.href)
+  assert.match(previous.profile,/^profile-[a-zA-Z0-9]+$/)
+  assert((await stat(path.join(root,previous.profile))).isDirectory(),'Missing initial browser profile')
+}
+const profile=previous?path.join(root,previous.profile):await mkdtemp(path.join(root,'profile-'))
 const context=await chromium.launchPersistentContext(profile,{headless:true,channel:'chrome',
   viewport:{width:1366,height:768},args:['--enable-webgl']})
 try{
@@ -44,7 +49,7 @@ try{
     })
     assert.match(metrics.title,/AOGASHIMA Flight Simulator - Beyond the clouds/)
     assert.equal(metrics.script,entry,'Unexpected revision')
-    assert(metrics.transferred<20_000_000,'First interaction exceeded 20 MB')
+    assert(metrics.transferred<=READY_TRANSFER_BYTES,'Page startup exceeded 20 MB')
     visits.push(metrics)
     console.log(metrics)
   }
@@ -68,7 +73,7 @@ try{
   await page.evaluate(async()=>{for(let k=0;k<40;k++)await new Promise(requestAnimationFrame)})
   await page.screenshot({path:report+'.jpg',quality:90})
   assert.deepEqual(issues,[])
-  await writeFile(report+'.json',JSON.stringify({url:url.href,entry,profile,visits,issues},null,2)+'\n')
+  await writeFile(report+'.json',JSON.stringify({url:url.href,entry,profile:path.basename(profile),visits,issues},null,2)+'\n')
 }finally{
   await context.close()
 }

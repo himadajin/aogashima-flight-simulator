@@ -1,7 +1,9 @@
 /** Keyboard navigation through nested dialogs, anchors, range inputs and flight. */
+import {STATIC_URL} from './checks.ts'
 import assert from 'node:assert/strict'
 import {chromium,webkit,firefox} from 'playwright-core'
-const [engine='chrome',url='http://127.0.0.1:5189/aogashima-flight-simulator/']=process.argv.slice(2)
+const [engine='chrome',url=STATIC_URL]=process.argv.slice(2)
+assert(['chrome','webkit','firefox'].includes(engine),'Unknown browser engine')
 const browser=await ({chrome:chromium,webkit,firefox})[engine].launch({
   headless:true,
   ...(engine==='chrome'?{channel:'chrome',args:['--enable-webgl']}:{}),

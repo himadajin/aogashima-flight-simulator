@@ -1,3 +1,4 @@
+import type {Action,ActionFamily} from '../player/actions'
 import {chartPosition,insets} from './chart'
 import {cabinLoad,FUEL,pitchArm,rollArm} from '../sim/load'
 import {CAMERAS,type View} from '../player/camera'
@@ -9,16 +10,16 @@ import {distance,MODES} from './hud'
 
 export const HEADINGS={
   locations:'出発地点',weather:'天候',wind:'風',time:'時刻',options:'設定',controls:'操作方法',payload:'搭乗設定',
-  cameras:'視点',pause:'一時停止',assist:'操縦アシスト',map:'航路図',credits:'クレジット',crash:'飛行を再開',
+  cameras:'視点',pause:'一時停止',assist:'飛行モード',map:'航路図',credits:'クレジット',crash:'飛行を再開',
   quit:'フライトを終了',restart:'出発地点に戻る'
 }
 export type Panel=keyof typeof HEADINGS
 
-function row(id:string,icon:Icon,name:string,detail='',disabled=false,checked=false){
+function row(id:Action,icon:Icon,name:string,detail='',disabled=false,checked=false){
   return `<button class="item" data-act="${id}" ${disabled?'disabled':''} ${checked?'aria-pressed="true"':''}>${ico(icon)}<b>${name}</b>
     ${detail?`<small>${detail}</small>`:''}${ico(checked?'Check':'ChevronRight')}</button>`
 }
-function options(id:string,set:Record<string,string>,active:string|number){
+function options(id:ActionFamily,set:Record<string,string>,active:string|number){
   return `<div class="segments">${Object.entries(set).map(([key,name])=>
     `<button data-act="${id}-${key}" aria-pressed="${String(active)===key}">${name}</button>`).join('')}</div>`
 }
@@ -28,8 +29,12 @@ function range(id:string,label:string,low:number,high:number,step:number,value:n
     <input type="range" aria-label="${label}" data-input="${id}" min="${low}" max="${high}" step="${step}" value="${value}" />
   </label>`
 }
-function toggle(id:string,name:string,on:boolean){
+function toggle(id:Action,name:string,on:boolean){
   return `<button class="toggle" role="switch" data-act="${id}" aria-checked="${on}">${name}<i></i></button>`
+}
+function startLabel(id:Start){
+  const {label,distanceLabel}=STARTS[id]
+  return distanceLabel?label+' '+distanceLabel:label
 }
 function routePoint(id:Start){
   const [x,,z]=STARTS[id].position
@@ -63,7 +68,7 @@ function chart(f:Flight,spot:Start,live:boolean){
     </svg>
     ${order.filter(id=>!live||id==='hachi'||id==='aoga').map(id=>`<button class="spot" style="--place-y:${100*yPoints[id]/370}%"
       data-act="${live?'destination':'start'}-${id}" aria-pressed="${live?f.destination===id:spot===id}">
-      <b>${STARTS[id].label}</b><span>${live?(f.destination===id?'目的地':'目的地にする'):subtitles[id]}</span></button>`).join('')}
+      <b>${startLabel(id)}</b><span>${live?(f.destination===id?'目的地':'目的地にする'):subtitles[id]}</span></button>`).join('')}
     ${live?`<div class="map-distance"><b>${distance(f.range)}</b><span>${pad(Math.round(degrees(f.bearing))%360,3)}°</span></div>`:''}
   </div>`
 }
@@ -100,8 +105,9 @@ function windDial(w:Conditions){
     <text x="90" y="178">S</text><text x="7" y="94">W</text></g>
     <g id="wind-arrow" transform="rotate(${w.windFrom} 90 90)"><path d="M90 15v124M79 129l11 12 11-12" stroke="#ffc27a" stroke-width="2" fill="none"/>
     <circle cx="90" cy="18" r="5" fill="#ffc27a"/></g><circle cx="90" cy="90" r="4" fill="#fff"/></svg></div>
-    ${range('windFrom','風向',0,359,1,Math.round(w.windFrom),'°')}
-    ${range('windSpeed','風速',0,20,1,w.windSpeed,' m/s')}`
+    ${range('windFrom','風向（吹いてくる方角）',0,359,1,Math.round(w.windFrom),'°')}
+    ${range('windSpeed','風速',0,20,1,w.windSpeed,' m/s')}
+    <p>矢印は風が吹いていく方向です。天候を選ぶと風速が変わるので、風速はその後に調整します。</p>`
 }
 const times=[['夜明け',5.2],['朝',8],['昼',12],['夕暮れ',18.45],['夜',22]] as const
 export function solarPosition(hour:number){
@@ -123,8 +129,8 @@ function sundial(w:Conditions){
     </div>
     <input type="range" data-input="hour" aria-label="時刻" min="0" max="1439" step="1" value="${Math.round(w.hour*60)}"/>
     ${options('sethour',Object.fromEntries(times.map(([name],i)=>[i,name])),times.findIndex(([,h])=>Math.abs(h-w.hour)<.02))}
-    <h3>時間倍率</h3>${options('rate',{'0':'停止','1':'等倍','10':'10×','60':'60×','360':'360×'},w.rate)}
-  </div>`
+    <h3>時刻の進み方</h3>${options('rate',{'0':'停止','1':'等倍','10':'10×','60':'60×','360':'360×'},w.rate)}
+  </div><p>時刻を停止しても飛行は続きます。</p>`
 }
 function conditions(w:Conditions){
   return `<div class="skies">${(Object.keys(skies) as Sky[]).map(id=>`<button data-act="sky-${id}" aria-pressed="${w.sky===id}">
@@ -156,26 +162,50 @@ function cabins(view:View) {
 const help={
   keys:[
     ['前傾・後傾','W','S'],['左右へ傾ける','A','D'],['旋回','Q','E'],['上昇・下降','R','Z'],
-    ['ホバー','Space'],['脚の収納・展開','G'],['巡航保持','F'],['遊覧・自動航行','T','N'],
-    ['視点の選択・切替','X','C'],['見回す・拡大','ドラッグ','ホイール'],['フォトモード','P'],
-    ['地図・計器','M','H'],['灯火・エンジン','L','B'],['メニュー','Esc'],
+    ['ホバー・脚の出し入れ','Space','G'],['飛行モード','J'],['巡航保持','F'],['遊覧・自動航行','T','N'],
+    ['視点の選択・順送り','X','C'],['視点を直接選ぶ','1〜9','0'],['見回す・拡大','ドラッグ','ホイール'],
+    ['正面に戻す','ダブルクリック'],['フォトモード','P'],['航路図・計器','M','H'],
+    ['灯火・エンジン','L','B'],['操作方法・一時停止','I','Esc'],
   ],
   pad:[
     ['機体を傾ける','左スティック'],['見回す','右スティック'],['旋回','LB','RB'],['上昇・下降','RT','LT'],
-    ['ホバー・脚','A','B'],['巡航保持・視点','X','Y'],['自動航行','L3'],['視点を戻す','R3'],
-    ['視点を選ぶ','↑'],['アシスト','←'],['フォトモード','→'],['決定・戻る','A','B'],['一時停止','Menu'],
+    ['ホバー・脚','A','B'],['巡航保持・視点順送り','X','Y'],['自動航行','L3'],['正面に戻す','R3'],
+    ['視点を選ぶ','↑'],['飛行モード','←'],['フォトモード','→'],['灯火','↓'],['計器','View'],
+    ['一時停止','Menu'],
   ],
   touch:[
     ['上昇・下降','左パッド ↕'],['旋回','左パッド ↔'],['機体を傾ける','右パッド'],
     ['見回す','ドラッグ'],['拡大・縮小','ピンチ'],['視点を戻す','ダブルタップ'],
-    ['巡航・遊覧・自動航行','中央のモード'],['視点を選ぶ','右上のカメラ'],['操縦へ戻る','画面にタッチ'],
+    ['飛行モード','画面下の中央'],['視点を選ぶ','右上のカメラ'],
   ]
 }
 export type HelpTab=keyof typeof help
+const photoHelp={
+  keys:[['移動・昇降','WASD','R / Z'],['広角・望遠','[',']'],['時刻・天候','T','Y'],['撮影・グリッド','Space','G'],['飛行に戻る','Esc']],
+  pad:[['広角・望遠','←','→'],['時刻・天候','Y','↑'],['撮影・グリッド','A','X'],['飛行に戻る','B']],
+  touch:[['広角・望遠','−','＋'],['撮影','中央の白いボタン'],['飛行に戻る','左上の矢印']],
+}
+const menuHelp={
+  keys:'矢印キーで移動、Enter で決定、Esc で戻ります。',
+  pad:'十字キーで移動、A で決定、B で戻ります。操作方法は一時停止から開けます。',
+  touch:'項目をタップして選びます。画面外の項目は上下にスクロールして表示します。',
+}
+function mappings(rows:string[][]){
+  return `<div class="mappings">${rows.map(([label,...keys])=>`<div><span>${label}</span>${keys.map(k=>`<kbd>${k}</kbd>`).join('')}</div>`).join('')}</div>`
+}
 function howTo(tab:HelpTab){
   return options('device',{keys:'キーボード',pad:'ゲームパッド',touch:'タッチ'},tab)+`
-  <div class="mappings">${help[tab].map(([label,...keys])=>`<div><span>${label}</span>${keys.map(k=>`<kbd>${k}</kbd>`).join('')}</div>`).join('')}</div>
-  <div class="legend"><b>接地前</b><span>● 横流れ</span><span>○ 着陸点</span><span>↕ 昇降率</span></div>`
+    <h3>飛行中の主な操作</h3>${mappings(help[tab])}
+    <h3>メニュー</h3><p>${menuHelp[tab]}</p>
+    <h3>客席</h3>
+    <p>手動飛行中に「左の窓」「右の窓」を選ぶと、巡航保持に切り替わります。低速ではホバーになります。</p>
+    <p>窓を選ぶと計器が消え、しばらくするとボタンも消えます。${tab==='touch'?'画面をタップしてボタンを表示し、「操縦へ」で追従視点へ。パッドを動かすと手動に戻ります。':'「操縦へ」で追従視点に戻ります。機体を操作すると手動に切り替わります。'}</p>
+    <h3>着陸時の目盛り</h3>
+    <p>白い点は地面に対して動く方向、水色の輪は選択中の着陸地点です。輪は水平距離85 m以内で現れます。</p>
+    <p>昇降率は下降時にマイナスです。毎秒3.2 mを超えて下降するか、脚が収納されていると目盛りが橙色になります。</p>
+    <h3>フォトモード</h3>
+    <p>飛行を止めてフリーカメラを動かします。時刻と天候を変更できます。写真に計器やグリッドは写りません。</p>
+    ${mappings(photoHelp[tab])}`
 }
 const credits=`<div class="attribution">
   <h3>地形・航空写真</h3>
@@ -215,8 +245,9 @@ function choices(f:Flight){
   const names:Record<ControlMode,string>={manual:'',cruise:'針路・高度・速度',hover:'減速して静止',tour:'青ヶ島を右回り',route:f.goal.label+'へ着陸'}
   return (Object.keys(MODES) as ControlMode[]).map(id=>row(id,MODES[id][1],MODES[id][0],names[id],
     f.grounded&&(id==='hover'||id==='cruise'),f.mode===id)).join('')+
-    '<h3>機体</h3>'+row('gear','CircleDot','車輪',f.gearDown?'展開':'収納',f.grounded||f.agl<6)+
-    row('engine','Power','エンジン',f.engine?'ON':'OFF',!f.grounded)
+    '<h3>機体</h3>'+row('gear','CircleDot','脚',f.gearDown?'展開':'収納',f.grounded||f.agl<6)+
+    row('engine','Power','エンジン',f.engine?'ON':'OFF',!f.grounded)+
+    '<p>巡航保持は地形に合わせて上昇します。開始時の前進速度が毎秒4 m未満ならホバーになります。</p>'
 }
 function content(id:Panel,p:Preferences,w:Conditions,f:Flight,view:View,tab:HelpTab,lights:boolean){
   switch(id){
@@ -225,17 +256,18 @@ function content(id:Panel,p:Preferences,w:Conditions,f:Flight,view:View,tab:Help
         row('time','Clock','時刻',localTime(w.hour))+row('weather',skyIcon(w.sky,w.hour),'天候',skies[w.sky].name)+
         row('controls','Gamepad2','操作方法')+row('options','Settings2','設定')+row('restart','RotateCcw','出発地点に戻る')+row('quit','Home','タイトルへ')
     case 'locations':return chart(f,p.departure,false)
-    case 'map':return chart(f,p.departure,true)+row('route','Route','自動航行',f.mode==='route'?'解除':f.goal.label+'へ着陸')
+    case 'map':return chart(f,p.departure,true)+row('route','Route','自動航行',f.mode==='route'?'解除':f.goal.label+'へ着陸')+
+      '<p>自動航行中に目的地を選ぶと進路が変わります。目的地から20 m未満の地上で自動航行を開始すると、もう一方の島へ向かいます。</p>'
     case 'weather':return conditions(w)
     case 'wind':return windDial(w)
     case 'time':return sundial(w)
     case 'controls':return howTo(tab)
     case 'payload':return payload(p,f)
     case 'options':return '<h3>描画品質</h3>'+options('quality',GRAPHICS,p.graphics)+'<h3>操縦補正</h3>'+options('response',ASSIST,p.assist)+
-      '<h3>単位</h3>'+options('metric',{'0':'kt  /  ft','1':'km/h  /  m'},Number(p.metric))+
+      '<h3>画面の速度・高度の単位</h3>'+options('metric',{'0':'kt  /  ft','1':'km/h  /  m'},Number(p.metric))+
       range('volume','音量',0,100,1,p.volume,'%')+toggle('mute','サウンド',!p.muted)+
       toggle('reduce','カメラの揺れを抑える',p.reducedMotion)+toggle('auto-center','視点を自動で戻す',p.autoCenter)+
-      row('credits','Info','クレジット')
+      row('credits','Info','クレジット')+'<p>保存が許可されている場合、このブラウザに設定と出発・搭乗条件が残ります。</p>'
     case 'cameras':return cabins(view)
     case 'assist':return choices(f)+toggle('lights','灯火',lights)
     case 'credits':return credits
@@ -243,7 +275,8 @@ function content(id:Panel,p:Preferences,w:Conditions,f:Flight,view:View,tab:Help
       <button class="go wide" data-act="confirm-${id}">${id==='quit'?'タイトルへ':'最初から飛ぶ'}</button>`
     case 'crash':return profile(f)+
       (f.checkpoint?row('recover','RotateCcw','直前の安定飛行','高度 '+Math.round(f.checkpoint.pos.y)+' m'):'')+
-      row('confirm-restart','MapPin','出発地点',STARTS[f.start].label)+row('confirm-quit','Home','タイトルへ')
+      row('confirm-restart','MapPin','出発地点',startLabel(f.start))+row('confirm-quit','Home','タイトルへ')+
+      (f.checkpoint?'<p>安定飛行への復帰では天候を維持し、飛行中は巡航保持またはホバーで再開します。</p>':'')
   }
 }
 export function panel(id:Panel,p:Preferences,w:Conditions,f:Flight,view:View,tab:HelpTab,lights:boolean) {

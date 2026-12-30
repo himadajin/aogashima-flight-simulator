@@ -1,3 +1,4 @@
+import type {Action} from '../player/actions'
 import type {Flight, ControlMode} from '../sim/flight'
 import {clamp,DEG,degrees,localTime,pad,wrapAngle,type Weather} from '../sim/weather'
 import {ico,iconButton,type Icon} from './symbols'
@@ -20,7 +21,7 @@ function stick(side:'left'|'right'){
     <span>${up}</span><span>${right}</span><span>${down}</span><span>${left}</span>
   </div>`
 }
-function flightside(id:string,icon:Icon,key:string,caption:string){
+function flightside(id:Action,icon:Icon,key:string,caption:string){
   return `<button data-act="${id}" title="${caption}  ${key}" aria-label="${caption}">
   ${ico(icon)}<span>${caption}</span><kbd>${key}</kbd></button>`
 }
@@ -65,7 +66,7 @@ export function instruments(){
       </div>
       <div class="touch">${stick('left')}${stick('right')}</div>
       <div class="command">
-        <button class="mode" data-act="assist" aria-label="操縦アシスト" title="操縦アシスト  J"><span id="mode"></span>${ico('ChevronUp')}</button>
+        <button class="mode" data-act="assist" aria-label="飛行モード" title="飛行モード  J"><span id="mode"></span>${ico('ChevronUp')}</button>
         ${flightside('cameras','SwitchCamera','X','視点')}
         ${flightside('gear','CircleDot','G','脚')}
         ${flightside('hover','LocateFixed','Space','ホバー')}
@@ -185,7 +186,7 @@ export class HUD {
     display(this.height,''+Math.round(alt))
     display(get('speed-unit'),metric?'km/h':'KIAS')
     display(get('height-unit'),metric?'ALT  m':'ALT  ft')
-    display(get('height-agl'),'AGL  '+Math.max(0,Math.round((f.agl-1.67)*(metric?1:3.28084))))
+    display(get('height-agl'),'AGL  '+Math.max(0,Math.round((f.agl-f.frame.datumHeightM.hud)*(metric?1:3.28084))))
     this.el.dataset.gear=f.gear>.99?'down':f.gear<.01?'up':'moving'
     this.el.classList.toggle('ground',f.grounded)
     display(get('destination'),f.goal.label)

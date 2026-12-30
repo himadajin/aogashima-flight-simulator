@@ -117,8 +117,10 @@ if __name__ == '__main__':
     p=argparse.ArgumentParser()
     p.add_argument('island',choices=CITIES)
     p.add_argument('layers',choices=['grd50','grd25','ortho','lp','city'],nargs='+')
-    p.add_argument('--limit',type=int,default=None,help='limit number of raster sheets per layer')
+    p.add_argument('--limit',type=int,default=None,help='fetch only the first N sheets per layer. The index stays complete. No effect on city.')
     p.add_argument('--workers',type=int,default=3)
     args=p.parse_args()
+    if args.limit is not None and args.limit<0:
+        p.error('--limit must be non-negative')
     for layer in args.layers:
         fetch(args.island,layer,args.limit,args.workers)

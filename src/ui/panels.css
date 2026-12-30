@@ -118,8 +118,7 @@ input[type=range]::-moz-range-track{height:3px;background:#d5e8f158}
 .mappings div{display:flex;align-items:center;gap:5px;min-height:36px;border-bottom:1px solid #e2f7ff17}
 .mappings span{margin-right:auto;font-size:13px;letter-spacing:.04em}
 .mappings kbd{padding:2px 7px;background:#a1c4d916}
-.legend{display:flex;align-items:center;gap:12px;font-size:12px;padding-block:6px}
-.legend span:nth-child(3){color:var(--ice)}
+.panel-body>p{font-size:13px;line-height:1.75;color:var(--soft);margin:6px 0}
 .attribution a{display:flex;gap:6px;align-items:center;min-height:48px;text-decoration:none;color:var(--ice);font-size:13px;line-height:1.6}
 .attribution a .icon{width:15px;height:15px}
 .attribution p{font-size:12px;line-height:1.85;margin-block:6px;color:#cedde6;letter-spacing:.03em;overflow-wrap:anywhere}
@@ -161,7 +160,6 @@ input[type=range]::-moz-range-track{height:3px;background:#d5e8f158}
  [data-panel]{padding:6px 12px 12px}
  .spot,.item{font-size:12px}
  .item small,.spot span{font-size:10px}
- .legend{gap:6px;font-size:11px}
  .segments button{font-size:11px}
 }
 @media(orientation:portrait) {

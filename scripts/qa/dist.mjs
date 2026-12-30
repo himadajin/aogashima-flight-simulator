@@ -1,5 +1,6 @@
 /** Verify the self-contained Pages payload, including tiles visited only
  * off the default flight path. Always run after a production build. */
+import {DISTRIBUTION_BYTES} from './checks.ts'
 import assert from 'node:assert/strict'
 import {readFileSync, readdirSync, lstatSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
@@ -73,5 +74,5 @@ for(const file of files){
   }
 }
 assert.match(text('index.html'),/type="module"/)
-assert(bytes<=80_000_000,'Distribution exceeds 80 MB')
+assert(bytes<=DISTRIBUTION_BYTES,'Distribution exceeds 80 MB')
 console.log(files.size+' files, '+(bytes/1e6).toFixed(2)+' MB, all indexed terrain and imagery present.')
