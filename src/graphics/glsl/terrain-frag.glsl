@@ -15,8 +15,8 @@ varying vec3 vWorld,vNormal;
 varying float vShadow;
 
 float luma(vec3 a){return dot(a,vec3(.245,.67,.085));}
-// One RG cover sample contains canopy height and either a roof height or road.
-// Both are in metre space. Trace tree/roof silhouettes in the sun direction.
+// Cover packs roof or canopy height in R (12 counts/m), and a surface class
+// in G (0 unmarked, 54 building, 255 road). A normalised R of 1 is 255/12 m.
 float reliefHeight(vec2 mask){
  return mask.r*21.25;
 }

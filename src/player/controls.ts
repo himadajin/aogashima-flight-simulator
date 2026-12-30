@@ -1,8 +1,9 @@
+import type {Action} from './actions'
 import {NEUTRAL,type Input} from '../sim/flight'
 import {clamp} from '../sim/weather'
 import type {CameraRig} from './camera'
 
-const shortcuts:Record<string,string>={
+const shortcuts:Record<string,Action>={
   Escape:'back',KeyP:'photo',KeyH:'hud',KeyF:'cruise',KeyC:'cycle',KeyX:'cameras',KeyG:'gear',
   KeyT:'tour',KeyN:'route',KeyL:'lights',KeyM:'map',Space:'hover',KeyB:'engine',KeyJ:'assist',
   Digit1:'view-chase',Digit2:'view-pilot',Digit3:'view-copilot',Digit4:'view-left',Digit5:'view-right',
@@ -12,16 +13,16 @@ const shortcuts:Record<string,string>={
 const axes=['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ShiftLeft','ShiftRight','ControlLeft','ControlRight',
   'KeyR','KeyZ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
 const traditional=['a','b','x','y','lb','rb','lt','rt','view','menu','l3','r3','up','down','left','right']
-const padMap:Record<string,string>={
+const padMap:Record<string,Action>={
   a:'hover',b:'gear',x:'cruise',y:'cycle',view:'hud',menu:'back',l3:'route',r3:'center',
   up:'cameras',left:'assist',right:'photo',down:'lights',
 }
 // A paused photo must never change the machine, its course or the active seat.
-const photoKeys:Record<string,string>={
+const photoKeys:Record<string,Action>={
   Escape:'back',KeyP:'photo',KeyG:'grid',KeyT:'time',KeyY:'weather',Space:'capture',
   BracketLeft:'zoom-out',BracketRight:'zoom-in',
 }
-const photoPad:Record<string,string>={
+const photoPad:Record<string,Action>={
   a:'capture',b:'photo',menu:'photo',x:'grid',y:'time',up:'weather',left:'zoom-out',right:'zoom-in',
 }
 export type Device='touch'|'keys'|'pad'
@@ -31,7 +32,7 @@ export function mixStick(key:number,axis:number,finger:number){
 }
 
 interface Actions {
-  invoke(name:string):void
+  invoke(name:Action):void
   active():boolean
   photo():boolean
   wake():void

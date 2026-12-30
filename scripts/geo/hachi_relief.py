@@ -4,7 +4,7 @@ import gzip
 import json
 import numpy as np
 from scipy import ndimage as ndi
-from bake import REGIONS, OUT, REPORT, NODATA, compress, mosaic
+from bake import REGIONS, OUT, REPORT, NODATA, compress, mosaic, airfield_coordinates
 from relief import SIDE, vertex_heights
 
 reg=REGIONS['hachi']
@@ -32,9 +32,7 @@ def attenuation():
 def airfield(x,z):
     # Keep all hand-laid surfaces on exactly the same base triangles used
     # by the terminal, the parking area, the runway and the taxiways.
-    angle=np.deg2rad(-20.48)
-    u=(x-2110)*np.cos(angle)+(z+73075)*np.sin(angle)
-    v=-(x-2110)*np.sin(angle)+(z+73075)*np.cos(angle)
+    u,v=airfield_coordinates(reg.name,x,z)
     apron=np.maximum(np.abs(u)-200,np.abs(v+7)-179)
     runway=np.maximum(np.abs(u-221)-1098,np.abs(v-159)-52)
     return np.clip(np.minimum(runway,apron)/20,0,1)

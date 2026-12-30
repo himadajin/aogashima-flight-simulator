@@ -17,13 +17,27 @@
 
 ## 再生成
 
-通常の起動やビルドでは不要。作業領域に原本数十GBと中間ファイルを保存する。対象図郭は取得時の索引から選び、取得済みファイルは再利用する。配布元で更新があった場合は件数と位置ずれを再確認する。
+通常の起動とビルドでは `public/geo` の変換済みデータを使う。測量原本や変換方法を更新するときだけ、リポジトリのルートで以下を実行する。Node.js 24、npm、uv、Python 3.12 と、原本数十GBのほかに中間ファイル用の空き容量が必要。配布データや文書の図表を上書きするため、作業前に手元の変更を確認する。
+
+### 原本の取得
+
+`aoga` は青ヶ島、`hachi` は八丈島と八丈小島。`grd50` は地盤標高の0.5 m格子、`ortho` は正射投影した航空写真、`lp` は航空レーザー点群、`city` はPLATEAUの都市モデルを指す。標高の `grd25` は試料確認用。屋根の推定で輪郭の内側を選ぶ0.25 m格子は処理中に作る。
 
 ```sh
+npm ci
 uv venv --python 3.12
 uv pip install -r scripts/geo/requirements.txt
 .venv/bin/python scripts/geo/fetch.py aoga grd50 ortho city lp
 .venv/bin/python scripts/geo/fetch.py hachi grd50 ortho city
+```
+
+- 原本は `.cache/raw/<地域>` に保存する。八丈島の点群は後段の `uplands.py --download` が必要な図郭だけを取得する。
+- `fetch.py --limit N` は各層の全図郭を索引に登録し、先頭N件だけを取得する。`city` は対象外。変換前には上記の取得を制限なしで完了させる。
+- `cover.py aoga --cache-only` は、青ヶ島の基本地形を作成した後で取得済みの点群から樹高の中間データを保存する。配布用の植生データを作るには通常の `cover.py aoga` も必要。
+
+### 配布データの作成
+
+```sh
 .venv/bin/python scripts/geo/bake.py aoga
 .venv/bin/python scripts/geo/bake.py hachi
 .venv/bin/python scripts/geo/cover.py aoga
@@ -31,48 +45,61 @@ uv pip install -r scripts/geo/requirements.txt
 .venv/bin/python scripts/geo/cover.py hachi
 .venv/bin/python scripts/geo/roofs.py
 .venv/bin/python scripts/geo/profiles.py
-.venv/bin/python scripts/geo/detail.py aoga
-.venv/bin/python scripts/geo/detail.py hachi
+.venv/bin/python scripts/geo/detail.py aoga --redo
+.venv/bin/python scripts/geo/detail.py hachi --redo
+.venv/bin/python scripts/geo/relief.py
+.venv/bin/python scripts/geo/hachi_relief.py
 .venv/bin/python scripts/geo/charts.py
 ```
 
-原本は `.cache/raw`、検証用中間ファイルは `.cache/reports`、配布物は `public/geo` に分ける。
+`detail.py` は索引を作り直し、`--redo` を付けた場合は既存のWebPも更新する。省略するとクローン直後でも同梱画像を再利用し、不足分だけを作る。両島の標高差分は各島の植生データと索引から別に生成する。索引の区画が変わったら、古いタイルが残っていないかを確認する。
+
+海面の傾斜は地形に依存せず、`.venv/bin/python scripts/geo/sea.py` で生成する。2組の方向性を持つ波スペクトルを逆フーリエ変換し、描画時に波長と進行速度の異なる層として重ねる。
+
+### 検査と図表の更新
 
 ```sh
 .venv/bin/python scripts/geo/audit.py
-.venv/bin/python scripts/geo/sea.py
+node --import tsx scripts/qa/elevations.ts aoga
+.venv/bin/python scripts/geo/verify.py
+node --import tsx scripts/qa/elevations.ts hachi
+.venv/bin/python scripts/geo/verify_hachi.py
+npm test
+npm run build
+npm run check:dist
 ```
 
-[地形検収台帳](./terrain-audit.csv)の区画IDは250 m格子で、各行の東・南座標はゲーム内の区画北西角。標高2 m超の標本1,471,812点のうち白い画素111点（RGB全て253以上）、黒い画素0点を検出。白飛びの可能性がある画素は沿岸の波や集落の屋根付近にあり、地盤の欠損には数えない。計測範囲外の水深は沖側へ遷移させ、ゲーム内の着陸面は平滑化する。[地形断面](./profiles.svg)と台帳は自動検査用で、美術の検収とは区別する。
+`audit.py` は[青ヶ島の区画台帳](./terrain-audit.csv)と[断面図](./profiles.svg)を更新する。断面図の縦軸は共通で、横軸は各断面の始点から終点までの距離を示す。標高2 mを超える基本格子1,471,812地点で航空写真を調べると、白い画素111点、黒い画素0点だった。白い画素は沿岸の波や集落の屋根付近にあり、地盤の欠損には数えない。
 
-波面の傾斜データは独自生成。2組の方向性を持つ波スペクトルを逆フーリエ変換し、レンダリング時に波長と進行速度の異なる層として重ねる。
+`elevations.ts` は `tests/fixtures.ts` の地形を使い、基本地形と全近景を読み込んだ地形を `.cache/reports` の `*-base.f32` と `*-play.f32` に書き出す。青ヶ島の検査は[比較表](./terrain-comparison.csv)と[区画図](./coverage.svg)、八丈島側の検査は[比較表](./hachi-terrain.csv)を更新する。対象範囲・差の定義は[データ形式と更新時の照合方法](./terrain-data.md)を参照。
 
 ## 機体・音
 
-AW139の機体、島のマーク、塗装、計器は本作で作成。機番は参考機の表記。窓や座席の配置には演出上の調整がある。海岸とタービンの環境音は OpenAI Sound で本作用に生成し、端をクロスフェードして MP3 に変換。実機の収録音ではない。回転数に追従する振動、風、雨、接地衝撃は Web Audio で合成。
+AW139の機体、島のマーク、塗装、計器は本作で作成。機番には参考機の表記 `JA239A` を使用。胴体の `AOGASHIMA` と `ISLAND SHUTTLE` は本作の塗装に含まれる。窓や座席の配置には演出上の調整がある。海岸（`public/sound/coast.mp3`）とタービン（`public/sound/turbine.mp3`）の環境音は OpenAI Sound で本作用に生成し、端をクロスフェードして MP3 に変換。実機の収録音ではない。回転数に追従する振動、風、雨、接地衝撃は Web Audio で合成。
 
 ## 表示・UI
 
-等高線は `scripts/geo/charts.py` で前述の標高データから作成し、航路図の島内でのみ縮尺を変えた。Three.js、Lucide、Montserrat、Barlow Condensed、Cormorant Garamond の配布条件は [licenses.txt](../public/licenses.txt) に収録。
+航路図は両島をそれぞれ拡大し、島間の海域を圧縮した模式図。島の輪郭は `scripts/geo/charts.py` で地盤標高から作成し、目的地までの距離はゲーム座標の水平差から求める。Three.js、Lucide、Montserrat、Barlow Condensed、Cormorant Garamond の配布条件は [licenses.txt](../public/licenses.txt) に収録。
 
 ## 舗装・地表の近景
 
-[Poly Haven の CC0 素材](https://polyhaven.com/license)をゲーム用にWebPへ変換した。東京都の地形に合わせてシェーダー内で着色、合成、縮尺変更。地質や舗装を現地で記録した素材とは区別して扱う。
+[Poly Haven の CC0 素材](https://polyhaven.com/license)をゲーム用にWebPへ変換した。配布先は `public/surface`。東京都の地形に合わせてシェーダー内で着色、合成、縮尺変更。地質や舗装を現地で記録した素材とは区別して扱う。
 
 | 素材 | 使用箇所 |
 |---|---|
-| [Rock Face 03](https://polyhaven.com/a/rock_face_03)、[Cliff Side](https://polyhaven.com/a/cliff_side) | 急斜面の陰影、岩の凹凸 |
-| [Sparse Grass](https://polyhaven.com/a/sparse_grass) | 草地の微細な色調 |
-| [Asphalt 02](https://polyhaven.com/a/asphalt_02)、[Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) | 道路、滑走路、着陸帯、エプロン |
+| [Rock Face 03](https://polyhaven.com/a/rock_face_03)、[Cliff Side](https://polyhaven.com/a/cliff_side) | 急斜面の陰影、岩の凹凸（`rock.webp`、`rock-n.webp`、`strata.webp`） |
+| [Sparse Grass](https://polyhaven.com/a/sparse_grass) | 草地の微細な色調（`turf.webp`） |
+| [Asphalt 02](https://polyhaven.com/a/asphalt_02)、[Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) | 道路、滑走路、着陸帯、エプロン（`asphalt.webp`、`asphalt-n.webp`、`concrete.webp`） |
+
+`public/surface` と `public/sound` の素材は加工済みファイルを同梱する。これらの素材、アプリアイコン、文書用の画像とQRコードは地形の生成処理から独立しており、更新時に別途差し替える。
 
 空港の建物、灯火、車両、吹き流し、ヘリポートの柵と塗装は、配置・外形の一部を空中写真とPLATEAUから取得し、細部をゲーム用に新規造形。実空港の運用状態を示すものではない。
-
 
 ## 樹冠・市街地・地表の詳細
 
 - 青ヶ島では同じ東京都デジタルツインのオリジナルデータ（LP）79図郭、944,643,606点を入力に使用。分類1の一番目の反射と地盤標高との差を取り、2 m区画の最大値と周辺の中央値から樹高を推定。道路・建物・空港・港のクレーン周辺は除外した。崖下や海岸は周囲の緑の割合も調べ、反射の高い裸岩を除いた。樹種や樹木一本ごとの位置は推定。
 - 八丈島・八丈小島ではオルソ画像の緑・明度・標高から植生を推定。八丈富士と三原山では標高620 mを超える地形を含む東京都のLP 36図郭、343,606,916点を追加で処理した。0.5 m格子の地盤から分類1の最初の反射までの高さを1 m単位で取り、孤立した極端な値を抑えて6 m格子に集約。標高525〜611 mと測量範囲の端で推定値に滑らかにつなぎ、道路・建物・山頂の鉄塔を除外した。草丈と樹高の推定に合わせて低木を群生させる。
-- 樹木と草のテクスチャはOpenAIの画像生成を使って本作用に作成しWebPに変換。風、ダウンウォッシュ、時刻と雲の影響は実行時に付加する。
+- 樹木と草のテクスチャ（`public/surface/vegetation.webp`）はOpenAIの画像生成を使って本作用に作成しWebPに変換。風、ダウンウォッシュ、時刻と雲の影響は実行時に付加する。
 - PLATEAUの2024年度の輪郭を青ヶ島450棟、八丈町9,032棟取得。空港の建物7件は独自モデルに置き換え、青ヶ島の無線塔は図郭09XD0872で確認した約5 mの建屋と上部の鉄塔に分けた。各棟の基礎や窓、屋根形状、点灯は推定。
 - 768 m四方の地表画像を視点に応じて読み込む。青ヶ島と八丈島空港付近は0.5 m/画素、ほかは0.8 m/画素。青ヶ島19枚、八丈町167枚。配信用に色を調整し、道路面を重ねた。いずれも東京都の資料を加工したものであり、取得時点からの建物・道路・港湾の変化は含まない。
 
@@ -84,9 +111,9 @@ AW139の機体、島のマーク、塗装、計器は本作で作成。機番は
 
 ## 青ヶ島の近距離地形
 
-`scripts/geo/detail.py` と `scripts/geo/cover.py` の後に `.venv/bin/python scripts/geo/relief.py` を実行する。東京都の0.5 mグリッドから地形を再標本化し、2 m地形の三角形に対する標高差を符号付き非線形量子化、gzipで保存。19枚のタイル境界で頂点を共有する。配信量は全島で11,796,339バイト。各標本中心での誤差を対角線の両端へ2回戻し、周囲の実測最小・最大値で制限する。建物や道路付近、ヘリポート、三宝港の加工範囲では補正を弱める。道路脇の急な壁は残す。4.7 cm未満の差は省略する。
+東京都の0.5 mグリッドから地形を再標本化し、2 m地形の三角形に対する標高差を符号付き非線形量子化、gzipで保存。19枚のタイル境界で頂点を共有する。配信量は全島で11,796,339バイト。各標本中心での誤差を対角線の両端へ2回戻し、周囲の実測最小・最大値で制限する。建物や道路付近、ヘリポート、三宝港の加工範囲では補正を弱める。道路脇の急な壁は残す。4.7 cm未満の差は省略する。
 
-読込後は機体付近の接触面とカメラの近景で同じ差分を使う。視点から64 m以内の地形区画では頂点間隔0.5 m、その外周では1 m、さらに先では2 m以上に移行する。通信失敗時は基準地形が残る。地盤格子からは岩の張り出しや洞穴内部を直接表現できない。記載した格子間隔は測量の精度を表す数値ではない。
+読込後は機体付近の接触面とカメラの近景で同じ差分を使う。描画時だけ視点からの距離で補正を弱め、144 m先で基本地形につなぐ。視点から64 m以内の地形区画では頂点間隔0.5 m、その外周では1 m、さらに先では2 m以上に移行する。通信失敗時は基準地形が残る。地盤格子からは岩の張り出しや洞穴内部を直接表現できない。記載した格子間隔は測量の精度を表す数値ではない。
 
 ## 海岸と池之沢
 
@@ -94,7 +121,7 @@ AW139の機体、島のマーク、塗装、計器は本作で作成。機番は
 
 ## 屋根と外壁
 
-両島の屋根色を東京都の航空写真から推定。PLATEAUの輪郭を内側に縮めて画素を集計し、樹木の混入や日陰を軽減した。青ヶ島450件、八丈町9,032件で画素を確認。建物の高さはPLATEAUが基準。青ヶ島では輪郭内の航空レーザーの第一反射から屋根の方位と傾きを当てはめた。形状の候補は切妻68、寄棟16、片流れ84、平屋根扱い282。周囲の植生、機器、塔を含むため屋根型の確定資料にはならない。建物番号237は建屋と通信塔に分割し、339は低い施設としてPLATEAU処理時の下限2 mを採用。各棟の検査値を再生成するには `roofs.py` と `profiles.py` を実行し、`.cache/reports/*-roofs.csv` と `aoga-profiles.csv` を参照する。
+両島の屋根色を東京都の航空写真から推定。PLATEAUの輪郭を内側に縮めて画素を集計し、樹木の混入や日陰を軽減した。青ヶ島450件、八丈町9,032件で画素を確認。建物の高さはPLATEAUが基準。青ヶ島では輪郭内の航空レーザーの第一反射から屋根の方位と傾きを当てはめた。形状の候補は切妻68、寄棟16、片流れ84、平屋根扱い282。周囲の植生、機器、塔を含むため屋根型の確定資料にはならない。建物番号は変換後の地域別配列を0から数えた添字。[建物の照合](./terrain-data.md#建物の照合)に該当図郭と屋根の形状コードを示す。237は建屋と通信塔に分割し、339はPLATEAU処理時の下限2 mを採用。各棟の検査値を再生成するには `roofs.py` と `profiles.py` を実行し、`.cache/reports/*-roofs.csv` と `aoga-profiles.csv` を参照する。
 
 八丈町の一般家屋の屋根形、両島の窓、軒、壁面の意匠と点灯状態は推定。空港の独自造形は同地点のPLATEAUの建物7件を置き換えている。
 
@@ -114,14 +141,6 @@ AW139の機体、島のマーク、塗装、計器は本作で作成。機番は
 
 東京都の0.5 m標高グリッド768図郭を2 mごとに集約した。8 m基準地形との差を青ヶ島と同じ方式で保持し、5 cm未満の補正は省略した。建物の基礎と空港の舗装部に近づくほど補正を弱める。一般道は補正後の地表に沿わせ、沿岸の切り立った壁を残した。167枚の近景データは計11,417,796バイト。視点からの近距離（画質に応じて144〜234 m）の区画は2 m、その外側は4 m、8 m以上の順で描画する。近景補正は368 mまでに徐々に弱め、基本地形へつなぐ。機体の下で読む地形は視点を動かしても維持する。
 
-`cover.py` と `detail.py` の後で次を実行する。原本を変更したときは `.cache/reports/hachi-detail-2m.npy` も更新する。
-
-```sh
-.venv/bin/python scripts/geo/hachi_relief.py
-node --import tsx scripts/qa/elevations.ts hachi
-.venv/bin/python scripts/geo/verify_hachi.py
-```
-
 ゲーム内の高さを66,060,288地点でそれぞれ算出し、集約後の値が海抜2 mを超える17,880,457地点を比較した。[区画別の検査記録](./hachi-terrain.csv)は絶対差をmで表す。
 
 | 高さの参照方法 | 平均 | 95パーセンタイル | 最大 |
@@ -133,6 +152,6 @@ node --import tsx scripts/qa/elevations.ts hachi
 
 ## 八丈島の山頂・南側の斜面と空港付近
 
-東京都の点群とオルソ画像のうち、三原山山頂の09UD7954・09UD7955、南側の09UD7995、空港周辺の09UD6847・09UD6858・09UD6868を追加照合した。上部の反射と地盤高を比較し、三原山の建物2346を低い建屋と鉄塔に分けた。近くのもう一基の塔、1487・1489の球形ドームと支柱、5858の煙突も個別に造形した。建物番号は変換後の配列の添字。点群の計測時点を参考にした外形で、材質、構造部材、塗り分け、灯火、接触範囲には推定がある。
+東京都の点群とオルソ画像のうち、三原山山頂の09UD7954・09UD7955、南側の09UD7995、空港周辺の09UD6847・09UD6858・09UD6868を追加照合した。上部の反射と地盤高を比較し、三原山の建物2346を低い建屋と鉄塔に分けた。近くのもう一基の塔、1487・1489の球形ドームと支柱、5858の煙突も個別に造形した。点群の計測時点を参考にした外形で、材質、構造部材、塗り分け、灯火、接触範囲には推定がある。
 
 位置の照合には[八丈島観光協会の三原山コース](https://www.hachijo.gr.jp/39rhf0e/wp-content/uploads/2018/07/02_mihara.pdf)も参照した。`.venv/bin/python scripts/geo/landmarks.py --download` で6図郭を取得し、標高帯別の分布を `.cache/reports/hachi-landmarks.csv` に書き出せる。空港の管制塔付近では屋根の標高約109 mを照合した。

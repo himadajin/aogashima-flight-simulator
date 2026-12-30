@@ -2,13 +2,15 @@ import {Euler,Vector3} from 'three'
 import {CAMERAS,type View} from './player/camera'
 import type {Game} from './player/game'
 import {STARTS,type Start,type ControlMode} from './sim/flight'
+import {MODES} from './ui/hud'
 import {DEG,skies,type Sky} from './sim/weather'
 
-/** Development only. Revisit a fixed viewpoint or a time in a deterministic flight. */
+/** Development-only starting conditions and camera poses. See docs/inspection.md. */
 export function inspection(game:Game){
   const o=new URLSearchParams(location.search)
-  const {world,w,heli,f,rig}=game
-  Object.assign(window,{world,game,weather:w})
+  const {world,weather:w,heli,flight:f,rig}=game
+  // Keep short field names local to the development bridge used by scripts/qa.
+  Object.assign(window,{world,game:Object.assign(game,{p:game.preferences,f,w}),weather:w})
   const point=(key:string,fallback:string)=>new Vector3().fromArray((o.get(key)||fallback).split(',').map(Number))
   const start=o.get('start') as Start, view=o.get('view') as View
   if(o.has('hour'))w.config.hour=Number(o.get('hour'))
@@ -19,7 +21,8 @@ export function inspection(game:Game){
   if(o.has('view')||o.has('start')){
     game.depart(Object.hasOwn(STARTS,start)?start:'orbit')
     if(Object.hasOwn(CAMERAS,view))rig.switch(view)
-    if(o.has('mode'))f.setMode(o.get('mode') as ControlMode)
+    const mode=o.get('mode')
+    if(mode&&Object.hasOwn(MODES,mode))f.setMode(mode as ControlMode)
   }
   if(o.has('panel'))game.action(o.get('panel')!)
   if(o.has('off'))game.action('hud')
@@ -45,7 +48,7 @@ export function inspection(game:Game){
       f.position.copy(body)
       f.quaternion.setFromEuler(new Euler(rotation.x,rotation.y,rotation.z,'YXZ'))
       f.gear=Number(o.get('gear')??1)
-      f.rotorRPM=Number(o.get('rpm')??1)
+      f.rotorSpeedRatio=Number(o.get('rpm')??1)
       if(!o.has('from')){
         cam.position.copy(offset).add(body)
         cam.lookAt(at.copy(focalPoint).add(body))

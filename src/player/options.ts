@@ -11,7 +11,7 @@ export type Preferences={
   assist:Assist
   reducedMotion:boolean
   autoCenter:boolean
-  seats:number
+  seats:number // nine-bit occupancy mask, front left at bit 0
   fuel:number
   volume:number
   muted:boolean
@@ -32,6 +32,7 @@ export function parseOptions(raw:string):Preferences {
     if(typeof v.assist==='string'&&Object.hasOwn(ASSIST,v.assist))p.assist=v.assist
     if(typeof v.graphics==='string'&&Object.hasOwn(GRAPHICS,v.graphics))p.graphics=v.graphics
     for(const id of ['metric','autoCenter','reducedMotion','muted'] as const)if(typeof v[id]==='boolean')p[id]=v[id]
+    // A valid seat mask takes precedence over the count-only passengers format.
     p.seats=Number.isInteger(v.seats)&&v.seats>=0&&v.seats<=FULL_CABIN?
       v.seats:standardSeats(num(v.passengers,0,9,5))
     p.fuel=FUEL.step*Math.round(num(v.fuel,FUEL.min,FUEL.max,FUEL.standard)/FUEL.step)

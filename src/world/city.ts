@@ -1,8 +1,12 @@
-import {fetchBinary,type HeightField} from './terrain'
+import {AIRPORT_ORIGIN,fetchBinary,type HeightField} from './terrain'
 import {type GroundPoint,ObstaclesGrid} from './obstacles'
 
-// These parallel massing volumes are replaced by the detailed terminal, control tower,
-// bridge and hangar meshes. Identifiers refer to the checked-in 2024 footprint stream.
+// Zero-based indices in each island's 2024 footprint stream. The position
+// checks in tests/survey.test.ts detect a reordering after regeneration.
+const AOGA_RADIO_STATION=237
+const HACHI_SUMMIT_STATION=2346
+const HACHI_RADOMES=new Set([1487,1489])
+const HACHI_STACK=5858
 export const AIRPORT_MODELS=new Set([4405,4443,4451,4489,5751,5768,5871])
 // Shape code and ridge rise, then the gable edges and planar panels.
 // All triples in the compressed stream are east, south, drop from ridge in cm.
@@ -29,8 +33,8 @@ export function placeBuildings(field:HeightField,rows:number[][],obstacles:Obsta
   const buildings:Building[]=[]
   for(let i=0;i<rows.length;i++){
     const row=rows[i]
-    const mast=field.spec.id==='aoga'&&i===237
-    const roofOnly=field.spec.id==='hachi'&&i===2346
+    const mast=field.spec.id==='aoga'&&i===AOGA_RADIO_STATION
+    const roofOnly=field.spec.id==='hachi'&&i===HACHI_SUMMIT_STATION
     const h=mast?5.25:roofOnly?4.43:row[0]*.1
     const corners:GroundPoint[]=[]
     let x=0,z=0,low=Infinity
@@ -45,10 +49,10 @@ export function placeBuildings(field:HeightField,rows:number[][],obstacles:Obsta
     }
     x/=corners.length;z/=corners.length
     if(field.spec.id==='hachi'){
-      if(AIRPORT_MODELS.has(i)&&Math.hypot(x-2110,z+73075)<240)continue
+      if(AIRPORT_MODELS.has(i)&&Math.hypot(x-AIRPORT_ORIGIN.x,z-AIRPORT_ORIGIN.z)<240)continue
       // Replaced by the lattice supports and spherical radomes, and one stack.
-      if((i===1487||i===1489)&&Math.hypot(x-5050,z+69028)<24)continue
-      if(i===5858&&Math.hypot(x-1655,z+73666)<4)continue
+      if(HACHI_RADOMES.has(i)&&Math.hypot(x-5050,z+69028)<24)continue
+      if(i===HACHI_STACK&&Math.hypot(x-1655,z+73666)<4)continue
     }
     const center=field.at(x,z)
     elevations.sort((a,b)=>a-b)

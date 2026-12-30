@@ -14,7 +14,7 @@ export class Cover {
     this.rows=Math.round((field.spec.rows-1)*field.spec.step/this.step)
     if(samples.length!==this.rows*this.cols)throw new Error('植生データの大きさが一致しません')
     // A 2-channel cover texture. Green holds use classes:
-    // 0 bare, 54 building, 255 street. Red carries both roof and crown heights at 12 counts/m.
+    // 0 unmarked, 54 building, 255 street. Red holds roof or canopy height at 12 counts/m.
     const data=new Uint8Array(samples.length*2)
     for(let i=0;i<samples.length;i++){
       const sample=samples[i]

@@ -66,6 +66,8 @@ npm ci
 npm run dev
 ```
 
+開発サーバーでは[飛行条件の指定と固定視点での検査](./docs/inspection.md)ができます。
+
 ```sh
 npm test
 npm run build

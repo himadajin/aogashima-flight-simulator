@@ -13,6 +13,10 @@ from rasterio.features import rasterize
 from bake import OUT, REPORT, REGIONS, sheets, compress
 
 
+# Zero-based footprint in the 2024 model. Fit only the building below the mast.
+RADIO_STATION=237
+
+
 def acquire(reg, polygons):
     cache = REPORT / (reg.name + '-rooftops.npz')
     if cache.is_file():
@@ -141,8 +145,8 @@ def write():
     rows,polygons,clouds = source()
     models, records = [],[]
     for i,(row,shape,cloud) in enumerate(zip(rows,polygons,clouds)):
-        centre, model = fit(shape,cloud,row[0]/10 if i!=237 else 5.25)
-        if i==237:
+        centre, model = fit(shape,cloud,5.25 if i==RADIO_STATION else row[0]/10)
+        if i==RADIO_STATION:
             model = (0,0,0,0,0,np.array([1.,0.]))
         models.append(mesh(shape,centre,model))
         records.append([i,len(cloud),model[1],model[2],round(float(model[0]),3),models[-1][1]])
