@@ -1,6 +1,6 @@
 # AOGASHIMA Flight Simulator - Beyond the clouds
 
-[**ブラウザで飛ぶ**](https://himadajin.github.io/aogashima-flight-simulator/)　·　[検証手順と結果](./docs/verification.md)　·　[青ヶ島の地形](./docs/aogashima.md)　·　[出典と加工方法](./docs/sources.md)
+[**ブラウザで飛ぶ**](https://himadajin.github.io/aogashima-flight-simulator/)　·　[青ヶ島の地形](./docs/aogashima.md)　·　[出典と加工方法](./docs/sources.md)
 
 八丈島から青ヶ島へ。海と空の色が変わるのを待ったり、断崖に沿って遠回りしたり、着陸後にエンジンを止めて風を聞いたりできる、自由飛行のゲームです。時刻表、制限時間、採点はありません。
 
@@ -126,7 +126,13 @@ npm run check:dist
 npm run preview
 ```
 
-通常のビルドに測量原本やPythonは不要です。ビルド内の型チェックの起点は `src`、`tests`、`vite.config.ts` です。単体テストは `tests/*.test.ts` が対象です。[ブラウザ試験](./docs/verification.md)と[地形の再生成](./docs/sources.md)は別途実行します。
+通常のビルドに測量原本やPythonは不要です。
+
+- `npm test` は `tests/*.test.ts` を実行し、飛行、接地、地形、操作、設定の移行などを検査します。
+- `npm run build` は `src`、`tests`、`vite.config.ts` を起点に型をチェックし、Viteで `dist/` を生成します。
+- `npm run check:dist` は配布ファイルの参照先、地形の索引、圧縮データ、合計サイズを確認します。
+
+[ブラウザ試験](./scripts/qa/README.md)と[地形の再生成](./docs/sources.md)は別途実行します。
 
 ### 寄稿と公開
 
