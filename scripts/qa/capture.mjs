@@ -1,11 +1,13 @@
 /** Vite-only, reproducible visual inspections. Captures the playing WebGL
  * renderer at fixed camera poses. It does not change the shipped game. */
+import {DEV_URL} from './checks.ts'
 import {chromium} from 'playwright-core'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
-const url=process.env.GAME_URL??'http://127.0.0.1:5188/'
+const url=DEV_URL
 const task=process.argv[2]??'reference'
+assert(['sectors','reference'].includes(task),'Expected sectors or reference')
 const root='.cache/qa/'+task
 const isMobile=process.argv.includes('--touch')
 const profile=isMobile?'touch':'desktop'
@@ -27,6 +29,7 @@ try{
   await page.waitForSelector('body[data-ready=true]',{state:'attached',timeout:45000})
   await page.evaluate(async touch=>{
     game.stop()
+    const {terrainView}=await import('/scripts/qa/terrain-view.ts')
     world.quality=touch?.31:.86
     world.resize()
     const {w,f,heli}=game
@@ -59,15 +62,19 @@ try{
       // through the photographic blend. Tile eviction is left to the game.
       const detail=world.islands.aoga.detail
       const limit=performance.now()+5000
+      const pending=()=>[...detail.tiles.values()].some(t=>t.pending||t.reliefPending)
       do{
         await sleep(23)
         snap()
-      }while([...detail.tiles.values()].some(t=>t.pending||t.reliefPending)&&performance.now()<limit)
+      }while(pending()&&performance.now()<limit)
+      const waitEnd=pending()?'timeout':'no-pending-tiles'
       for(const t of detail.resident)t.opacity=1
       for(let i=0;i<4;i++)snap()
       const r=world.renderer
       const frame=r.domElement.toDataURL('image/jpeg',.94).split(',')[1]
-      return {frame,error:r.getContext().getError(),triangles:r.info.render.triangles,
+      const land=world.islands.aoga
+      const terrain=terrainView(land.field.spec,land.mesh.material.uniforms,cam.position)
+      return {frame,waitEnd,terrain,error:r.getContext().getError(),triangles:r.info.render.triangles,
         calls:r.info.render.calls,eye:cam.position.toArray(),q:world.quality,gridCount:detail.activeGrids.size}
     }
     window.locate=({x,z,peak})=>{
@@ -127,7 +134,6 @@ try{
       if(pages.length%16===0)console.log(sector.id,pages.length,'frames')
     }
   }else{
-    assert.equal(task,'reference')
     for(const [time,hour,sky] of [['am',6.2,'cumulus'],['pm',17.95,'fair']]){
       for(const [title,pose] of [
         ['offshore',{start:'ocean'}],

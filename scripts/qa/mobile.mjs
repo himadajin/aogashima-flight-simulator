@@ -1,11 +1,12 @@
 /** Fresh Pages load under constrained conditions and the entire unattended
  * right-window approach. Uses only visible controls, never a dev hook. */
+import {STATIC_URL,siteOutput,READY_TRANSFER_BYTES,FLIGHT_TRANSFER_BYTES} from './checks.ts'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
 import {mkdir,writeFile} from 'node:fs/promises'
 
-const url=process.argv[2]??'http://127.0.0.1:5189/aogashima-flight-simulator/'
-const out='.cache/qa/mobile-'+new URL(url).hostname
+const url=process.argv[2]??STATIC_URL
+const out=siteOutput(url,'mobile')
 await mkdir(out,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-webgl']})
 const errors=[],states=[]
@@ -44,7 +45,7 @@ try{
       paints:performance.getEntriesByType('paint').map(p=>[p.name,p.startTime])}
   })
   console.log('ready',startup)
-  assert(startup.transferred<20_000_000)
+  assert(startup.transferred<=READY_TRANSFER_BYTES,'Mobile startup exceeded 20 MB')
   const act=key=>page.locator('[data-act="'+key+'"]').filter({visible:true}).last().tap()
   await act('depart')
   const begin=await page.evaluate(()=>performance.now())
@@ -78,7 +79,7 @@ try{
   const island=await sample('island')
   assert.equal(island.mode,'tour')
   assert.equal(island.seat,'右の窓')
-  assert(island.bytes<80_000_000)
+  assert(island.bytes<=FLIGHT_TRANSFER_BYTES,'Transfer through the island view exceeded 80 MB')
   await page.touchscreen.tap(500,170)
   await wait('#hud.passenger:not(.quiet)')
   await page.locator('#seat').tap()

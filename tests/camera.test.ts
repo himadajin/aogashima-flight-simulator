@@ -29,7 +29,7 @@ test('departure shot stays clear of the toolbar icons and start strip in short l
   }
 })
 
-test('seat changes do not change the helicopter course and the right window faces Maruyama on tour',()=>{
+test('switching CameraRig views preserves the flight snapshot and frames the caldera in the right window',()=>{
   const f=new Flight(terrain)
   f.reset('orbit')
   const snapshot=f.snapshot(),body=new Object3D()

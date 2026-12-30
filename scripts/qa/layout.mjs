@@ -1,12 +1,13 @@
 /** Check actual touch targets, including scrollable panels, on rotating small
  * and tablet viewports. Pixel captures are for checking contrast and framing. */
+import {STATIC_URL,siteOutput} from './checks.ts'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
 
-const url=process.argv.slice(2).find(a=>!a.startsWith('--'))??'http://127.0.0.1:5189/aogashima-flight-simulator/'
+const url=process.argv.slice(2).find(a=>!a.startsWith('--'))??STATIC_URL
 const cutouts=process.argv.includes('--cutouts')
-const out=cutouts?'.cache/qa/cutouts':'.cache/qa/layout'
+const out=siteOutput(url,cutouts?'cutouts':'layout')
 // CSS viewport, top/bottom/left/right safe-area allowances, including browser bars.
 // Values are representative stress cases, not measurements from physical phones.
 const sizes=cutouts?[

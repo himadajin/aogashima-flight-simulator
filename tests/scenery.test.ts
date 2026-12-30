@@ -28,10 +28,11 @@ for(const field of [terrain.aoga,terrain.hachi]){
     }
     if(id==='aoga')assert.equal(buildings[237].height,5.25)
   })
-  test(id+' roof palette and fitted gables cover the surveyed footprints',()=>{
+  test(id+' roof palette covers each placed building',()=>{
+    for(const b of buildings)assert.ok(b.paint)
+  })
+  if(id==='aoga')test('aoga fitted roof shapes, heights and panel geometry are consistent',()=>{
     for(const b of buildings){
-      assert.ok(b.paint)
-      if(id!=='aoga')continue
       const [shape,rise,edges,panels]=b.profile!
       assert.ok(shape>=0&&shape<=4&&rise<100*b.height)
       assert.ok(panels.length)
@@ -50,7 +51,7 @@ for(const field of [terrain.aoga,terrain.hachi]){
     const [x,z]=cover.coord(cover.column(origin.x),cover.row(origin.z))
     assert.ok(Math.abs(x-origin.x)<=cover.step/2&&Math.abs(z-origin.z)<=cover.step/2)
   })
-  test(id+' near-field material index has a decodable WebP container for every entry',()=>{
+  test(id+' near-field image headers have the WebP signature and matching file length',()=>{
     const root='public/geo/detail/'+id
     const index=JSON.parse(readFileSync(root+'.json','utf8'))
     assert.equal(index.length,id==='aoga'?19:167)

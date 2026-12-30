@@ -1,13 +1,13 @@
 /** Isolate the first upload of the large Hachijo orthophoto from startup,
  * traffic and scene changes by releasing the response during takeoff. */
+import {STATIC_URL,siteOutput,isTouch} from './checks.ts'
 import {chromium} from 'playwright-core'
 import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
-const [base='http://127.0.0.1:5189/aogashima-flight-simulator/',device='desktop']=process.argv.slice(2)
-assert(['desktop','touch'].includes(device))
-const touch=device==='touch'
-const out='.cache/qa/stream-'+device
+const [base=STATIC_URL,device='desktop']=process.argv.slice(2)
+const touch=isTouch(device)
+const out=siteOutput(base,'stream-'+device)
 await mkdir(out,{recursive:true})
 for(let i=0;i<3;i++){
   const browser=await chromium.launch({channel:'chrome',args:['--enable-webgl']})
@@ -43,7 +43,7 @@ for(let i=0;i<3;i++){
       const resource=performance.getEntriesByType('resource').find(e=>e.name.endsWith('/geo/hachi.webp'))
       const sorted=times.slice().sort((a,b)=>a-b)
       return {mode:document.querySelector('#hud')?.dataset.mode,received:resource?.responseEnd-begin,
-        fps:times.length*1000/(now-begin),p95:sorted[Math.floor(.95*times.length)],max:sorted.at(-1),times}
+        fps:times.length*1000/(now-begin),p95:sorted[Math.floor(.95*(times.length-1))],max:sorted.at(-1),times}
     })
     await writeFile(out+'/'+i+'.json',JSON.stringify({base,device,report,errors},null,2)+'\n')
     assert.deepEqual(errors,[])

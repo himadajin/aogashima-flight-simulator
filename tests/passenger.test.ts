@@ -6,7 +6,7 @@ import {PassengerApproach} from '../src/player/passenger'
 import {terrainFixture} from './fixtures'
 
 const terrain=terrainFixture()
-test('entering either seat during final approach still gives time to decline the offshore turn',()=>{
+test('PassengerApproach resets the turn warning on leaving the cabin and gives a fresh delay on re-entry',()=>{
   const w=new Weather()
   const f=new Flight(terrain),advice=new PassengerApproach()
   f.reset('approach')
