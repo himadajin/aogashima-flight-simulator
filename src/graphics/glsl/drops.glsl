@@ -82,8 +82,12 @@ void main(){
   float bottom=1.-smoothstep(.0,.265,length(normal+vec2(.123,.681)));
   vec3 tint=vec3(.79,.886,.972)*(.189+.82*uDay);
   vec3 lit=thru*(.965-.53*edge)+tint*(.117+.614*light+.446*bottom);
-  vec3 base=texture2D(uOutside,uv).rgb;
+  vec4 view=texture2D(uOutside,uv);
+  vec3 base=view.rgb;
   vec3 col=mix(base,lit,mask*.98);
   col=mix(col,vec3(.026,.04,.057)+tint*.066,blade*.96);
+  #ifdef MASKED
+    col=mix(col,base,view.a);
+  #endif
   gl_FragColor=vec4(col,1.);
 }
