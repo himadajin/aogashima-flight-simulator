@@ -3,6 +3,7 @@ import {sticks} from './touch'
 import type {Action} from '../player/actions'
 import type {Flight, ControlMode} from '../sim/flight'
 import {clamp,DEG,degrees,localTime,pad,wrapAngle,type Weather} from '../sim/weather'
+import {Minimap,minimap} from './minimap'
 import {ico,iconButton,type Icon} from './symbols'
 import {CAMERAS, type CameraRig} from '../player/camera'
 
@@ -25,6 +26,7 @@ export function instruments(layout:TouchLayout){
         ${iconButton('map','航路図','Map')}
         <button class="goal" data-act="map"><b id="destination"></b><span id="range"></span></button>
       </div>
+      ${minimap}
       <div class="direction">
         <div class="scale"><div id="bearings">${ticks}</div><i id="marker"></i><i id="hold-course"></i></div>
         <div class="pointer"></div><span id="heading"></span>
@@ -100,10 +102,12 @@ export class HUD {
   private readonly course=get('hold-course')
   private readonly speedTape=this.el.querySelector<HTMLElement>('.speed .ladder')!
   private readonly altitudeTape=this.el.querySelector<HTMLElement>('.height .ladder')!
+  private readonly map:Minimap
   private near=false
   private mode=''
   private base=-1
   private lastTime=-1
+  constructor(f:Flight){this.map=new Minimap(f)}
   update(f:Flight,w:Weather,cam:CameraRig,metric:boolean,active:boolean){
     const speedUnit=metric?3.6:1.943844,altUnit=metric?1:3.28084
     const speed=f.indicatedSpeed*speedUnit
@@ -125,6 +129,7 @@ export class HUD {
     const edge=innerWidth<460?64:innerWidth<620?80:118
     this.marker.style.transform='translateX('+clamp(4*delta,-edge,edge)+'px) rotate(45deg)'
     this.marker.hidden=f.range<12
+    this.map.rotate()
     if(f.mode!=='manual'){
       const error=wrapAngle(f.targetHeading-f.heading)/DEG
       this.course.style.transform='translateX('+clamp(4*error,-edge,edge)+'px)'
@@ -164,6 +169,7 @@ export class HUD {
     }
     if(Math.abs(this.lastTime-f.simTime)<.07)return
     this.lastTime=f.simTime
+    this.map.paint()
     // A moving scale with a white current mark and a cyan command bug.
     const tape=(el:HTMLElement,value:number,target:number,step:number)=>{
       el.style.setProperty('--scroll',((value/step)%1*8).toFixed(1)+'px')

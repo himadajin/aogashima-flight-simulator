@@ -179,6 +179,10 @@ input[type=range]::-moz-range-track{height:3px;background:#d5e8f158}
 body:has(#approach:not([hidden])) #toast{
  bottom:auto;top:calc(max(3vh,env(safe-area-inset-top)) + 70px)
 }
+/* The minimap leaves no room beside it on an upright phone. */
+@media(orientation:portrait){
+ body[data-device=touch]:has(#hud) #toast{top:calc(max(2.85vh,env(safe-area-inset-top)) + 70px + min(148px,28vw))}
+}
 @media(max-height:570px) and (orientation:landscape){
  .surround{padding-top:max(2vh,env(safe-area-inset-top));padding-bottom:max(2vh,env(safe-area-inset-bottom))}
  [data-panel]{max-height:100%}

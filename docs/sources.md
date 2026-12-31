@@ -25,7 +25,7 @@ AW139の機体、島のマーク、塗装、計器は本作で作成。機番に
 
 ## 表示・UI
 
-航路図は両島をそれぞれ拡大し、島間の海域を圧縮した模式図。島の輪郭は `scripts/geo/charts.py` で地盤標高から作成し、目的地までの距離はゲーム座標の水平差から求める。Three.js、Lucide、Montserrat、Barlow Condensed、Cormorant Garamond の配布条件は [licenses.txt](../public/licenses.txt) に収録。
+航路図は両島をそれぞれ拡大し、島間の海域を圧縮した模式図。島の輪郭は `scripts/geo/charts.py` で地盤標高から作成し、目的地までの距離はゲーム座標の水平差から求める。ミニマップは同じ輪郭を実際の縮尺で描く。Three.js、Lucide、Montserrat、Barlow Condensed、Cormorant Garamond の配布条件は [licenses.txt](../public/licenses.txt) に収録。
 
 ## 舗装・地表の近景
 
