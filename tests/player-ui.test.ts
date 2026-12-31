@@ -6,6 +6,7 @@ import {Flight, STARTS, type Start} from '../src/sim/flight'
 import {DEG} from '../src/sim/weather'
 import {instruments, photoHUD} from '../src/ui/hud'
 import {HEADINGS, panel, type Panel} from '../src/ui/panels'
+import {title,type Readiness} from '../src/ui/title'
 
 test('commands and parameterized actions preserve their exact identifiers',()=>{
   assert.deepEqual(parseAction('auto-center'),['auto-center'])
@@ -108,4 +109,15 @@ test('settings and the recovery altitude follow the selected units',()=>{
     assert.ok(settings.indexOf('metric-1')<settings.indexOf('metric-0'))
     assert.ok(panel('crash',p,p.weather,flight,'chase','keys',true).includes(altitude+'<'))
   }
+})
+
+test('the departure button shows a pending or failed load and keeps its action',()=>{
+  Object.assign(globalThis,{document:{fullscreenEnabled:false}})
+  try{
+    const button=(state?:Readiness,progress?:number)=>title(defaults(),state,progress).match(/<button class="go"[^]*?<\/button>/)![0]
+    for(const html of [button(),button('waiting',.4),button('failed')])assert.match(html,/data-act="depart"/)
+    assert.match(button(),/aria-busy="false"[^]*フライト開始/)
+    assert.match(button('waiting',.4),/aria-busy="true"[^]*<progress[^>]*value="0.4"/)
+    assert.match(button('failed'),/再読み込み/)
+  }finally{Reflect.deleteProperty(globalThis,'document')}
 })

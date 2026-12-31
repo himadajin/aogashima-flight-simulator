@@ -254,10 +254,13 @@ function buildAirport(site:Site){
 }
 const yellowCase=finish(0xd79827)
 
-export function airfields(w:World){
-  const heliport=new Site(w.terrain.aoga,HELIPORT,w.surfaces,w.atmo,w.obstacles)
-  const airport=new Site(w.terrain.hachi,AIRPORT_ORIGIN,w.surfaces,w.atmo,w.obstacles)
-  buildHeliport(heliport)
-  buildAirport(airport)
-  return {heliport,airport}
+export function heliport(w:World){
+  const site=new Site(w.terrain.aoga,HELIPORT,w.surfaces,w.atmo,w.obstacles)
+  buildHeliport(site)
+  return site
+}
+export function airport(w:World){
+  const site=new Site(w.terrain.hachi,AIRPORT_ORIGIN,w.surfaces,w.atmo,w.obstacles)
+  buildAirport(site)
+  return site
 }

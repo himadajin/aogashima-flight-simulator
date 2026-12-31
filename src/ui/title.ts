@@ -5,7 +5,15 @@ import {localTime,skies} from '../sim/weather'
 import {STARTS} from '../sim/flight'
 import {cabinLoad} from '../sim/load'
 
-export function title(p:Preferences){
+/** Whether the departure button has been pressed before the world is complete. */
+export type Readiness='idle'|'waiting'|'failed'
+const departure=(progress:number):Record<Readiness,string>=>({
+  idle:'フライト開始 '+ico('ChevronsRight'),
+  waiting:'<span>読み込み中</span><progress class="load-progress" value="'+progress+'" aria-label="読み込み"></progress>',
+  failed:ico('RotateCcw')+' 再読み込み',
+})
+
+export function title(p:Preferences,readiness:Readiness='idle',progress=0){
   const w=p.weather,spot=STARTS[p.departure],north=spot.destination==='hachi'
   const timeIcon=w.hour<5||w.hour>19?'Moon':w.hour<8?'Sunrise':w.hour>17?'Sunset':'Sun'
   const field=(id:Action,icon:string,label:string,value:string)=>`
@@ -38,7 +46,7 @@ export function title(p:Preferences){
         ${field('time',ico(timeIcon),'時刻',localTime(w.hour))}
         ${field('weather',ico(skyIcon(w.sky,w.hour)),'天候',skies[w.sky].name)}
         ${field('wind','<i class="needle" style="transform:rotate('+((w.windFrom+180)%360)+'deg)">'+ico('Navigation2')+'</i>','風',w.windSpeed+' <span>m/s</span>')}
-        <button class="go" data-act="depart">フライト開始 ${ico('ChevronsRight')}</button>
+        <button class="go" data-act="depart" aria-busy="${readiness==='waiting'}">${departure(progress)[readiness]}</button>
       </div>
       <div class="under">
         <button class="machine" data-act="payload" aria-label="搭乗設定 AW139 乗客${cabinLoad(p.seats).count}名">${ico('Helicopter')} <span>AW139</span><i></i>${ico('Users')}<span>${cabinLoad(p.seats).count}</span>${ico('ChevronRight')}</button>

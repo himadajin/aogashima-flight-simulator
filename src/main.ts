@@ -20,8 +20,8 @@ async function start(){
   const cadence=measureCadence()
   const progress=ui.querySelector('progress')!
   const world=new World(canvas,await Terrain.load())
-  // Count the completed base terrain alongside the world's asset requests.
-  await world.load((done,total)=>{
+  // Count the completed base terrain alongside the title's asset requests.
+  await world.loadTitle((done,total)=>{
     progress.max=1+total
     progress.value=1+done
   })

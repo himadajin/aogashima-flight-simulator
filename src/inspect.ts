@@ -64,7 +64,7 @@ export function exposeControls(game:Game,advance:(dt:number,input:Readonly<Input
   // Manual frames use the same player update as live input, without editing
   // the keyboard, touch or gamepad state.
   const inspection={
-    terrain:(island:keyof typeof world.islands)=>world.islands[island].inspectDetail,
+    terrain:(island:keyof typeof world.islands)=>world.islands[island]?.inspectDetail,
     step:(seconds:number,input=NEUTRAL,idleSeconds=0)=>advance(seconds,input,idleSeconds),
     controls:()=>({...game.input.value,...rig.lookTarget,zoom:rig.zoom,mode:flight.mode}),
   }
