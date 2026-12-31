@@ -6,6 +6,7 @@ import {setImmediate} from 'node:timers/promises'
 import {terrainFixture} from './fixtures'
 import {readCity,type Building} from '../src/world/city'
 import {Cover} from '../src/world/cover'
+import {GRIDS,HeightField,SEA_FLOOR} from '../src/world/terrain'
 import {ObstaclesGrid} from '../src/world/obstacles'
 
 const terrain=terrainFixture()
@@ -69,4 +70,22 @@ test('a failed city or damaged cover rejects without an unhandled rejection',asy
     })
   }
   assert.deepEqual(unhandled,[])
+})
+
+test('hachi is open sea until it loads and its city waits for the ground',async t=>{
+  const requests=serve(t)
+  const field=new HeightField(GRIDS.hachi)
+  assert.equal(field.at(2172,-73129),SEA_FLOOR)
+  const obstacles=new ObstaclesGrid()
+  let finish!:()=>void
+  let placed=false
+  const city=readCity(field,obstacles,new Promise<void>(resolve=>{finish=resolve})).then(result=>{placed=true;return result})
+  assert.deepEqual(requests,['hachi-city.bin','hachi-roofs.bin'])
+  for(let i=0;i<200;i++)await setImmediate()
+  assert.equal(placed,false)
+  assert.equal(obstacles.count,0)
+  await field.load()
+  assert.ok(Buffer.from(field.data.buffer).equals(Buffer.from(terrain.hachi.data.buffer)))
+  finish()
+  assert.deepEqual(await city,await readCity(terrain.hachi,new ObstaclesGrid()))
 })
