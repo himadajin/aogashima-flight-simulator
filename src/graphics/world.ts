@@ -80,11 +80,11 @@ export class World {
         return result
       })
     }
-    // Register every request before awaiting any of them. Each cover waits
-    // for its own city, and the detailed map waits for its fallback.
+    // Register every request before awaiting any of them. Each cover downloads
+    // alongside its own city, and the detailed map waits for its fallback.
     const cities=[this.terrain.aoga,this.terrain.hachi].map(field=>{
       const city=track(readCity(field,this.obstacles))
-      const cover=track(city.then(buildings=>Cover.load(field,buildings)))
+      const cover=track(Cover.load(field,city))
       return Promise.all([city,cover]).then(([city,cover])=>({city,cover}))
     })
     const overview=track(this.islands.aoga.texture(false))
