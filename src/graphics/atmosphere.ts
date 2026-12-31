@@ -45,6 +45,8 @@ export class Atmosphere {
     uRotor:{value:new T.Vector4()},
     uQuality:{value:1},
   }
+  /** Enough rain to draw drops on the cabin windows after the scene. */
+  get wetsGlass(){return this.uniforms.uRain.value>=.054}
   update(weather:Weather,eye:T.Vector3,quality:number,position:T.Vector3,rpm:number) {
     const u=this.uniforms
     u.uSun.value.copy(weather.sun)

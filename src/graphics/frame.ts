@@ -24,6 +24,11 @@ export class Frame {
   private readonly size=new T.Vector2()
   private readonly camera=new T.OrthographicCamera()
   private readonly copy:T.Mesh
+  /** Set before drawing when a later pass is hidden by the same objects. */
+  keepDepth=false
+  /** Drawn last in the main scene. Discard the depth before Three.js resolves
+   * the samples. On tiled GPUs, writing it out would cost more than the copy. */
+  readonly finish=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({transparent:true}))
   constructor(){
     // Three.js otherwise asks its own materials for linear output.
     Object.assign(this.target,{isXRRenderTarget:true})
@@ -35,6 +40,15 @@ export class Frame {
       depthTest:false,depthWrite:false
     }))
     this.copy.frustumCulled=false
+    this.finish.geometry.setAttribute('position',new T.Float32BufferAttribute(9,3))
+    this.finish.geometry.setDrawRange(0,0)
+    this.finish.frustumCulled=false
+    this.finish.renderOrder=Infinity
+    this.finish.onAfterRender=r=>{
+      if(this.keepDepth||r.getRenderTarget()!==this.target)return
+      const gl=r.getContext() as WebGL2RenderingContext
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT])
+    }
   }
   begin(r:T.WebGLRenderer){
     const {x,y}=r.getDrawingBufferSize(this.size)

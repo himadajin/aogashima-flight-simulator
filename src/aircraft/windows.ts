@@ -39,7 +39,7 @@ export class WetGlass {
     for(const side of [-1,1] as const)this.panes.add(new T.Mesh(loft(skin,side,40,5),material))
   }
   draw(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,body:T.Group,flight:Flight){
-    if(this.atmo.uniforms.uRain.value<.054)return
+    if(!this.atmo.wetsGlass)return
     renderer.getDrawingBufferSize(this.size)
     const {x:w,y:h}=this.size
     this.panes.position.copy(body.position)

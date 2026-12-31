@@ -77,7 +77,7 @@ export class World {
   quality=1
   constructor(canvas:HTMLCanvasElement,readonly terrain:Terrain) {
     const reversed=supportsReversedDepth()
-    if(reversed)this.frame=new Frame()
+    if(reversed)this.scene.add((this.frame=new Frame()).finish)
     const r=this.renderer=new T.WebGLRenderer({canvas,antialias:!reversed,alpha:false,
       powerPreference:'high-performance',reversedDepthBuffer:reversed,logarithmicDepthBuffer:!reversed})
     r.autoClear=false
@@ -229,7 +229,10 @@ export class World {
     this.coast?.update(cam,this.quality,r.domElement.height)
     for(const city of this.towns)city.update(cam,this.quality,weather.range)
     for(const site of this.sites)site.update(cam,weather,r.domElement.height)
-    this.frame?.begin(r)
+    if(this.frame){
+      this.frame.keepDepth=this.atmo.wetsGlass
+      this.frame.begin(r)
+    }
     r.render(this.scene,cam)
     this.frame?.present(r)
   }
