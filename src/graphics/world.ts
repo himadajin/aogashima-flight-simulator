@@ -68,7 +68,7 @@ export class World {
     this.sea=new Sea(this.atmo,this.sky,a)
     this.sea.mesh.material.uniforms.uFerry={value:this.traffic.ferry.wake}
     this.sea.mesh.material.uniforms.uFishing={value:this.traffic.boat.wake}
-    this.scene.add(this.ships.group,a.mesh,b.mesh,this.sea.mesh,this.rain.mesh,this.sunlight,this.sunlight.target,this.ambient)
+    this.scene.add(this.sky.screen,this.ships.group,a.mesh,b.mesh,this.sea.mesh,this.rain.mesh,this.sunlight,this.sunlight.target,this.ambient)
     this.resize()
   }
   async load(progress?:(done:number,total:number)=>void){

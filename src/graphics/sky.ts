@@ -25,7 +25,8 @@ export class Sky {
   private readonly cloud:T.Mesh
   private readonly rotation=new T.Matrix3()
   private readonly scale=new T.Vector2()
-  private readonly screen:T.Mesh
+  /** Full-screen copy of the clouds, drawn behind everything in the main scene. */
+  readonly screen:T.Mesh
   readonly uniforms={uSky:{value:this.target.texture},uPixels:{value:new T.Vector2()}}
   invalidate(){this.prevFov=0}
   constructor(private atmosphere:Atmosphere){
@@ -42,7 +43,12 @@ export class Sky {
       depthTest:false,depthWrite:false
     }))
     this.screen.frustumCulled=false
+    this.screen.renderOrder=-1
+    // Clear here rather than before the scene, whose shadow pass comes first.
+    // autoClear would also apply to the environment maps built during the scene.
+    this.screen.onBeforeRender=renderer=>renderer.clear()
   }
+  /** Update the cloud image. The main scene displays it after the other offscreen passes. */
   render(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,quality:number) {
     renderer.getDrawingBufferSize(this.uniforms.uPixels.value)
     const {x:w,y:h}=this.uniforms.uPixels.value
@@ -67,8 +73,6 @@ export class Sky {
     renderer.setRenderTarget(this.target)
     renderer.render(this.cloud,camera)
     renderer.setRenderTarget(null)
-    renderer.clear()
-    renderer.render(this.screen,camera)
     const next=this.previous
     this.previous=this.target
     this.target=next
