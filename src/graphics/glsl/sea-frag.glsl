@@ -130,8 +130,12 @@ void main(){
  if(depth<15.||wash>.0||wind>5.) {
    vec2 current=p-uWeatherOffset*.11;
    float ripple=fbm(current*.37);
-   float lace=n2(current*2.67+normal*1.25);
-   float detail=mix(ripple,.29*ripple+.49*lace+.22*n2(p*10.+uTime*.32),1.-smoothstep(.25,1.5,pix));
+   float detail=0.;
+   // Wind alone needs only the ripple. The fine lace is for surf and rotor wash.
+   if(depth<15.||wash>.0){
+     float lace=n2(current*2.67+normal*1.25);
+     detail=mix(ripple,.29*ripple+.49*lace+.22*n2(p*10.+uTime*.32),1.-smoothstep(.25,1.5,pix));
+   }
    if(depth<15.){
      float turbulence=fbm(p*.056+normal*.221);
      float phase=depth*1.08+uTime*1.58+turbulence*7.2;
@@ -146,7 +150,7 @@ void main(){
    }
    float whitecap=smoothstep(.631,.825,ripple)*smoothstep(4.1,14.,wind);
    foam+=whitecap*smoothstep(.29,.78,swell)*smoothstep(-.2,.55,vHeight+.27)*.83;
-   foam+=wash*smoothstep(.24,.73,detail+.17*(ripple-.5))*(.43+.31*sin(r*.84-uTime*2.7));
+   if(wash>.0)foam+=wash*smoothstep(.24,.73,detail+.17*(ripple-.5))*(.43+.31*sin(r*.84-uTime*2.7));
  }
  if(distance(uEye.xz,uFerry.xy)<9850. && distance(p,uFerry.xy)<674.)
    foam+=trail(uFerry,p,1.,pix,normal,water);
