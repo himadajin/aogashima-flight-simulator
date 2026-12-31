@@ -162,7 +162,7 @@ export class World {
     this.sea.nearest(islands[islandAt(cam.position.z)],r,cam,this.quality)
     this.fittings?.update(cam,this.quality)
     this.rain.update(weather,cam.position,this.quality)
-    this.coast?.update(cam,r.domElement.height)
+    this.coast?.update(cam,this.quality,r.domElement.height)
     for(const city of this.towns)city.update(cam,this.quality,weather.range)
     for(const site of this.sites)site.update(cam,weather,r.domElement.height)
     r.render(this.scene,cam)
