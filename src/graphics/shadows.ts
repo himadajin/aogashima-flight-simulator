@@ -114,9 +114,13 @@ export class Shadows {
     this.camera.updateMatrixWorld()
     u.uFromSun.value.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse)
     const before=r.getRenderTarget()
+    // The receivers compare ordinary depth, whichever kind the view uses.
+    const {depth}=r.state.buffers,reversed=depth.getReversed()
+    depth.setReversed(false)
     r.setRenderTarget(this.target)
     r.clearDepth()
     r.render(this.stage,this.camera)
     r.setRenderTarget(before)
+    depth.setReversed(reversed)
   }
 }

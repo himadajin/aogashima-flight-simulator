@@ -158,7 +158,7 @@ export class Land {
   }
   update(camera:T.PerspectiveCamera,quality:number) {
     this.clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-    this.frustum.setFromProjectionMatrix(this.clip)
+    this.frustum.setFromProjectionMatrix(this.clip,T.WebGLCoordinateSystem,camera.reversedDepth)
     const eye=camera.position
     const s=this.field.spec
     const range=Math.max(s.z-eye.z,eye.z-(s.z+s.step*s.rows),s.x-eye.x,eye.x-(s.x+s.step*s.cols))

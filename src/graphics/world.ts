@@ -1,6 +1,7 @@
 import {MaritimeTraffic} from '../world/vessels'
 import {Seascape} from '../scenery/traffic'
 import {nightLights} from '../scenery/windows'
+import {Frame,supportsReversedDepth} from './frame'
 import {Rain} from './rain'
 import * as T from 'three'
 import {Coast} from '../scenery/shore'
@@ -47,6 +48,8 @@ const padCenter=new T.Vector3(HELIPORT.x,HELIPORT.y,HELIPORT.z)
 
 export class World {
   readonly renderer:T.WebGLRenderer
+  /** Drawn before the canvas where reversed depth is available. */
+  readonly frame?:Frame
   readonly scene=new T.Scene()
   readonly camera=new T.PerspectiveCamera(52,1,.22,157000)
   readonly atmo=new Atmosphere()
@@ -73,8 +76,10 @@ export class World {
   coast?:Coast
   quality=1
   constructor(canvas:HTMLCanvasElement,readonly terrain:Terrain) {
-    const r=this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,
-      powerPreference:'high-performance',logarithmicDepthBuffer:true})
+    const reversed=supportsReversedDepth()
+    if(reversed)this.scene.add((this.frame=new Frame()).finish)
+    const r=this.renderer=new T.WebGLRenderer({canvas,antialias:!reversed,alpha:false,
+      powerPreference:'high-performance',reversedDepthBuffer:reversed,logarithmicDepthBuffer:!reversed})
     r.autoClear=false
     r.shadowMap.enabled=true
     r.shadowMap.type=T.PCFShadowMap
@@ -229,6 +234,11 @@ export class World {
     this.coast?.update(cam,this.quality,r.domElement.height)
     for(const city of this.towns)city.update(cam,this.quality,weather.range)
     for(const site of this.sites)site.update(cam,weather,r.domElement.height)
+    if(this.frame){
+      this.frame.keepDepth=this.atmo.wetsGlass
+      this.frame.begin(r)
+    }
     r.render(this.scene,cam)
+    this.frame?.present(r)
   }
 }

@@ -63,7 +63,7 @@ export class Game {
     this.flight.obstacles=world.traffic
     this.rig=new CameraRig(world.camera)
     this.heli=new Aircraft(world.atmo)
-    this.glass=new WetGlass(world.atmo)
+    this.glass=new WetGlass(world.atmo,world.frame)
     world.scene.add(this.heli.root)
     ui.innerHTML='<div id="base"></div><div id="layer"></div><div id="toast" role="status" aria-live="polite"></div>'
     this.base=ui.querySelector('#base')!
