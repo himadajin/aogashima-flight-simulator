@@ -162,9 +162,6 @@ input[type=range]::-moz-range-track{height:3px;background:#d5e8f158}
  .segments button{font-size:12px}
  .preview .wind-dial{width:105px}
 }
-@media(max-width:640px){
- [data-panel=options] .segments button[data-act^="layout-"]{padding-inline:1px;letter-spacing:0;font-size:11px}
-}
 @media(max-width:375px){
  [data-panel]{padding:6px 12px 12px}
  .spot,.item{font-size:12px}

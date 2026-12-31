@@ -4,7 +4,7 @@ import {clamp,INITIAL_WEATHER,skies,type Conditions} from '../sim/weather'
 
 export const GRAPHICS={auto:'自動',low:'軽量',medium:'標準',high:'高精細'}
 export const ASSIST={relaxed:'やさしい',standard:'標準',direct:'ダイレクト'}
-export const TOUCH_LAYOUTS={game:'ゲーム操作',drone:'ドローン操作（従来）'}
+export const TOUCH_LAYOUTS={game:'ゲーム操作',drone:'ドローン操作'}
 export type TouchLayout=keyof typeof TOUCH_LAYOUTS
 export type Preferences={
   touchLayout:TouchLayout
