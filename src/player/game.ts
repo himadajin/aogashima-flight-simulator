@@ -187,6 +187,7 @@ export class Game {
       this.preferences.weather={...this.weather.config}
     }
     this.settings()
+    if(confirm&&top.id==='locations')this.prepareDeparture()
     if(this.current!=='weather')save(this.preferences)
     this.input.clear()
     this.refresh()
@@ -245,11 +246,17 @@ export class Game {
       this.refresh()
       return
     }
-    if(this.readiness!=='waiting')return
+    if(this.readiness!=='waiting'){
+      this.prepareDeparture()
+      return
+    }
     this.readiness='idle'
     if(this.interrupted){this.refresh();return}
     this.depart(this.preferences.departure)
     if(document.hidden||!document.hasFocus())this.suspend()
+  }
+  private prepareDeparture(){
+    if(!this.interrupted&&this.screen==='title'&&this.preferences.departure==='hachi')this.world.prepare()
   }
   depart(start:Start,recover=false){
     this.screen='flight'

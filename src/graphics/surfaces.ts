@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {decode} from './aerial'
 
 const files={uRock:'rock',uRockN:'rock-n',uStrata:'strata',uTurf:'turf',
   uAsphalt:'asphalt',uAsphaltN:'asphalt-n',uConcrete:'concrete',uCanopy:'vegetation'}
@@ -15,14 +16,18 @@ export class Surfaces {
     uConcrete:{value:new T.Texture()},uCanopy:{value:new T.Texture()},
   }
   async load(ids:Surface[]){
-    const loader=new T.TextureLoader()
     await Promise.all(ids.map(async id=>{
       const url=new URL('surface/'+files[id]+'.webp',document.baseURI)
-      const texture=await loader.loadAsync(url.href)
+      const response=await fetch(url)
+      if(!response.ok)throw Error('地表の画像の読み込みに失敗しました')
+      // Decode before the first draw, which would otherwise wait for it.
+      const flip=id!=='uCanopy'
+      const texture=new T.Texture(await decode(await response.blob(),flip))
+      texture.flipY=flip
       texture.wrapS=texture.wrapT=T.RepeatWrapping
       texture.anisotropy=4
+      texture.needsUpdate=true
       if(id==='uCanopy'){
-        texture.flipY=false
         texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping
         texture.anisotropy=2
       }

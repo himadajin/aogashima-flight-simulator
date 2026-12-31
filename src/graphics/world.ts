@@ -143,6 +143,11 @@ export class World {
     }
     this.loaded=true
   }
+  /** Start compiling the shaders that the first frame at an airfield needs.
+   * The browser continues in the background, and a departure may overtake it. */
+  prepare(){
+    if(this.loaded)this.renderer.compile(this.scene,this.camera)
+  }
   private *furnish(hachi:Land,buildings:Building[],cover:Cover){
     yield
     this.islands.hachi=hachi
