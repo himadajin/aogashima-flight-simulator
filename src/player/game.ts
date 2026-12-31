@@ -145,7 +145,7 @@ export class Game {
     if(this.screen==='title')this.base.innerHTML=title(this.preferences,this.readiness,this.progress)
     else if(this.screen==='flight'&&!this.base.querySelector('#hud')){
       this.base.innerHTML=instruments(this.preferences.touchLayout)
-      this.hud=new HUD()
+      this.hud=new HUD(this.flight)
     }else if(this.screen==='photo'&&!this.base.querySelector('#photo')){
       this.base.innerHTML=photoHUD(this.preferences.touchLayout)
       this.hud=undefined

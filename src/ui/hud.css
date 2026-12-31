@@ -16,6 +16,15 @@
 .goal{flex-direction:column;align-items:flex-start;min-height:48px;gap:2px;font-size:12px;letter-spacing:.1em}
 .goal span{font-weight:540;letter-spacing:.06em;font-size:13px}
 #clock{font-size:14px;font-weight:580;letter-spacing:.08em;margin-right:12px}
+.minimap{
+ --map-floor:130px;
+ position:absolute;left:var(--outer);top:calc(var(--upper) + 58px);aspect-ratio:1;border-radius:50%;
+ height:min(148px,100% - var(--upper) - 58px - var(--lower) - var(--map-floor));
+ background:#061c2f94;box-shadow:inset 0 0 0 1px #ffffff5c,0 1px 5px #03112659
+}
+#minimap-turn,#minimap-turn canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+#minimap-turn b{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);font:500 13px/1 var(--digits)}
+.minimap svg{position:relative;width:20px;height:20px}
 .direction{display:flex;position:absolute;top:var(--upper);left:50%;align-items:center;flex-direction:column;transform:translateX(-50%);filter:drop-shadow(0 1px 3px #01122555)}
 .scale{width:286px;height:40px;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
 #bearings{height:100%;width:480px;position:relative;left:calc(50% - 240px);display:flex}
@@ -67,8 +76,8 @@ kbd{font:530 11px/1.5 var(--font);color:inherit;letter-spacing:0;min-width:19px;
 .command button:hover,.seatbar button:hover{background-color:#eaf9ff1a}
 #hud .seatbar,.touch,.touch [data-stick],#restore-hud{display:none}
 #hud.quiet .command{opacity:.62}
-#hud.passenger .readout,#hud.passenger .direction,#hud.passenger .touch,#hud.passenger #approach,#hud.passenger .command,
-#hud.observer .readout,#hud.observer .direction,#hud.observer #approach{display:none}
+#hud.passenger .minimap,#hud.passenger .readout,#hud.passenger .direction,#hud.passenger .touch,#hud.passenger #approach,#hud.passenger .command,
+#hud.observer .minimap,#hud.observer .readout,#hud.observer .direction,#hud.observer #approach{display:none}
 #hud.passenger .seatbar{display:flex}
 .seatbar #seat{font-size:13px}
 .seatbar button:last-child{color:var(--ice);border-left:1px solid var(--hair)}
@@ -145,6 +154,7 @@ body[data-hud=off] #hud:not(.quiet)+#restore-hud{display:flex}
 [data-device=pad] .command kbd{display:none}
 [data-device=pad] .command button>span:not(#mode){display:block}
 [data-device=touch] .touch,[data-device=touch] .touch [data-stick]{display:block}
+[data-device=touch] .minimap{--map-floor:calc(var(--stick) + 10px)}
 .touch [data-stick]{
  position:absolute;left:var(--outer);bottom:var(--lower);width:var(--stick);height:var(--stick);touch-action:none;
  pointer-events:auto;border-radius:50%;color:white;filter:drop-shadow(0 2px 5px #051c2a90);
@@ -182,11 +192,16 @@ body[data-hud=off] #hud:not(.quiet)+#restore-hud{display:flex}
  [data-device=touch] .readout>span{font-size:9px}
 }
 @media(orientation:landscape) and (max-width:710px) {
+ [data-device=touch] .minimap{--map-floor:calc(var(--stick) + 44px)}
  [data-device=touch] .readout{left:var(--outer);bottom:calc(var(--lower) + var(--stick) + 5px)}
  [data-device=touch] .readout.height{right:var(--outer)}
  [data-device=touch] .telemetry{display:none}
 }
+@media(orientation:landscape) and (max-width:710px) and (max-height:300px){
+ [data-device=touch] .minimap{display:none}
+}
 @media(orientation:portrait){
+ [data-device=touch] .minimap{--map-floor:calc(var(--stick) + 90px);max-height:28vw}
  [data-device=touch] .command{bottom:calc(var(--lower) + var(--stick) + 14px)}
  [data-device=touch] .readout{bottom:calc(var(--lower) + var(--stick) + 7px);width:88px;gap:3px;padding:0}
  [data-device=touch] .ladder{display:none}
