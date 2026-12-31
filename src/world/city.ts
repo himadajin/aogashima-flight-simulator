@@ -73,11 +73,12 @@ export function placeBuildings(field:HeightField,rows:number[][],obstacles:Obsta
   }
   return buildings
 }
-export async function readCity(field:HeightField,obstacles:ObstaclesGrid){
+/** Download at once. Foundations need the terrain, so place buildings only when it is ready. */
+export async function readCity(field:HeightField,obstacles:ObstaclesGrid,ground?:Promise<void>){
   const id=field.spec.id
   const [bytes,colors,profiles]=await Promise.all([
     fetchBinary(id+'-city.bin'),fetchBinary(id+'-roofs.bin'),
-    id==='aoga'?fetchBinary('aoga-profiles.bin'):undefined,
+    id==='aoga'?fetchBinary('aoga-profiles.bin'):undefined,ground,
   ])
   const decode=(data:ArrayBuffer)=>JSON.parse(new TextDecoder().decode(data))
   return placeBuildings(field,decode(bytes),obstacles,new Uint8Array(colors),profiles&&decode(profiles))

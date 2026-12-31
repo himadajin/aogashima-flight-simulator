@@ -51,12 +51,12 @@ export async function fetchBinary(name:string) {
 
 export class HeightField {
   readonly relief:Relief
-  constructor(readonly spec:GridSpec, readonly data:Int16Array) {
+  /** Without data the whole field is open sea. */
+  constructor(readonly spec:GridSpec, public data=new Int16Array()) {
     this.relief=new Relief(spec)
   }
-  static async load(id:Island) {
-    const spec=GRIDS[id]
-    return new HeightField(spec,decodeHeights(spec,await fetchBinary(id+'.bin')))
+  async load() {
+    this.data=decodeHeights(this.spec,await fetchBinary(this.spec.id+'.bin'))
   }
 
   /** The same two triangles as the finest visual terrain patch, including the diagonal. */
@@ -67,7 +67,7 @@ export class HeightField {
   baseAt(x:number,z:number):number {
     const {spec:s,data:h}=this
     const u=(x-s.x)/s.step-.5, v=(z-s.z)/s.step-.5
-    if (u<0||v<0||u>=s.cols-1||v>=s.rows-1) return SEA_FLOOR
+    if (u<0||v<0||u>=s.cols-1||v>=s.rows-1||!h.length) return SEA_FLOOR
     const c=Math.floor(u), r=Math.floor(v), a=u-c, b=v-r
     const i=r*s.cols+c, j=i+s.cols
     if(a+b<=1) return ((1-a-b)*h[i]+a*h[i+1]+b*h[j])/32
@@ -118,9 +118,11 @@ export class Terrain implements Surface {
   windHeight(x:number,z:number){
     return Math.max(0,this[islandAt(z)].baseAt(x,z))
   }
+  /** Load Aogashima for the title. World.load fills in Hachijojima behind it. */
   static async load() {
-    const [a,h]=await Promise.all([HeightField.load('aoga'),HeightField.load('hachi')])
-    return new Terrain(a,h)
+    const aoga=new HeightField(GRIDS.aoga)
+    await aoga.load()
+    return new Terrain(aoga,new HeightField(GRIDS.hachi))
   }
 }
 

@@ -15,7 +15,7 @@ import {instruments,photoHUD,HUD,MODES} from '../ui/hud'
 import {panel, HEADINGS, hours, solarPosition,loadSummary, type HelpTab,type Panel} from '../ui/panels'
 import {ico, type Icon} from '../ui/symbols'
 import {padName,padSides,sticks} from '../ui/touch'
-import {title} from '../ui/title'
+import {title,type Readiness} from '../ui/title'
 
 type Screen='title'|'flight'|'photo'
 type Dialog={id:Panel;previous:Conditions;start:Start;seats:number;fuel:number;focus:string}
@@ -52,6 +52,8 @@ export class Game {
   private pausedFrames=0
   private frameId=0
   private interrupted=false
+  private readiness:Readiness='idle'
+  private progress=0
   private resolution=0
   private hiddenAtStart=false
   private declare overrideCamera?:()=>void
@@ -139,7 +141,7 @@ export class Game {
     document.body.dataset.screen=this.screen
     document.body.dataset.hud=this.hideHUD?'off':'on'
     if(this.hideHUD)this.note.classList.remove('active')
-    if(this.screen==='title')this.base.innerHTML=title(this.preferences)
+    if(this.screen==='title')this.base.innerHTML=title(this.preferences,this.readiness,this.progress)
     else if(this.screen==='flight'&&!this.base.querySelector('#hud')){
       this.base.innerHTML=instruments(this.preferences.touchLayout)
       this.hud=new HUD()
@@ -166,6 +168,8 @@ export class Game {
   }
   private open(id:Panel){
     this.input.clear()
+    // Changing the settings withdraws a departure that is still waiting.
+    if(this.readiness==='waiting')this.readiness='idle'
     if(id==='controls')this.help=({pad:'pad',touch:'touch',keys:'keys'} as const)[document.body.dataset.device as HelpTab]??'keys'
     const a=document.activeElement
     this.panels.push({id,previous:{...this.weather.config},start:this.preferences.departure,seats:this.preferences.seats,fuel:this.preferences.fuel,
@@ -218,6 +222,34 @@ export class Game {
     this.setWeather(this.preferences.weather)
     this.hideHUD=false
     this.clearPanels()
+  }
+  /** Leave the title at once, or as soon as the rest of the world has loaded. */
+  private launch(){
+    if(this.readiness==='failed')location.reload()
+    else if(this.world.loaded)this.depart(this.preferences.departure)
+    else if(this.readiness==='idle'){
+      this.readiness='waiting'
+      this.refresh()
+    }
+  }
+  private async loadWorld(){
+    try{
+      await this.world.load(()=>this.readiness==='waiting',(done,total)=>{
+        this.progress=done/total
+        const bar=this.base.querySelector('progress')
+        if(bar)bar.value=this.progress
+      })
+    }catch(error){
+      console.error(error)
+      this.readiness='failed'
+      this.refresh()
+      return
+    }
+    if(this.readiness!=='waiting')return
+    this.readiness='idle'
+    if(this.interrupted){this.refresh();return}
+    this.depart(this.preferences.departure)
+    if(document.hidden||!document.hasFocus())this.suspend()
   }
   depart(start:Start,recover=false){
     this.screen='flight'
@@ -326,7 +358,7 @@ export class Game {
     this.sinceInput=0
     if(this.current==='crash'&&!action.startsWith('confirm-')&&action!=='recover'&&action!=='accept')return
     if(action==='accept'){
-      if(!this.current&&this.screen==='title')this.depart(p.departure)
+      if(!this.current&&this.screen==='title')this.launch()
       else if(this.current==='crash')this.depart(f.start,!!f.checkpoint)
       else if(this.current==='pause')this.clearPanels()
       else if(this.current)this.close(true)
@@ -336,7 +368,7 @@ export class Game {
       else if(this.screen==='flight')this.open('pause')
     }else if(action==='resume')this.clearPanels()
     else if(action==='apply')this.close(true)
-    else if(action==='depart'){this.unlock();this.depart(p.departure)}
+    else if(action==='depart'){this.unlock();this.launch()}
     else if(action==='confirm-restart'||action==='recover')this.depart(f.start,action==='recover')
     else if(action==='confirm-quit')this.toTitle()
     else if(action==='fullscreen'){
@@ -432,7 +464,8 @@ export class Game {
   }
 
   private frameBudget(dt:number){
-    if(this.preferences.graphics!=='auto'||this.current||dt<=0)return
+    // Building the scenery behind the title says nothing about flight performance.
+    if(this.preferences.graphics!=='auto'||this.current||dt<=0||!this.world.loaded)return
     const old=this.world.quality
     const next=this.budget.evaluate(dt,old,this.resolution)
     if(Math.abs(next-old)>.008){
@@ -513,12 +546,15 @@ export class Game {
     if(this.current&&this.screen!=='title')this.sound.silence()
     else this.sound.update(f,w,this.rig,this.screen==='title'?.16:this.screen==='photo'?.07:1)
     if(this.capture)this.takePicture()
-    if(++this.visibleFrames===2)document.body.dataset.ready='true'
+    if(this.world.loaded&&++this.visibleFrames===2)document.body.dataset.ready='true'
   }
   async start(){
+    const loading=this.loadWorld()
     if(import.meta.env.DEV){
       const {inspection,exposeControls}=await import('../inspect')
       exposeControls(this,this.flightStep.bind(this))
+      // The parameters can start a flight or place the camera anywhere.
+      if(location.search)await loading
       this.overrideCamera=inspection(this)
     }
     this.run()

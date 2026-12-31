@@ -28,6 +28,10 @@
 }
 .ticket:before{content:"";position:absolute;left:0;top:-1px;width:32px;height:2px;background:var(--gold)}
 .ticket .go{white-space:nowrap}
+.ticket .go[aria-busy=true]{flex-direction:column;gap:7px;cursor:progress}
+.ticket .go .load-progress{width:min(66%,188px);background:#09223538;color:var(--ink)}
+.ticket .go .load-progress::-webkit-progress-value{background:var(--ink)}
+.ticket .go .load-progress::-moz-progress-bar{background:var(--ink)}
 .field{
   gap:clamp(8px,1.15vw,28px);padding:4px 1vw;min-height:clamp(58px,8.1vh,104px);
   text-align:left;white-space:nowrap;
