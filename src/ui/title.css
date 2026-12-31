@@ -27,15 +27,23 @@
   border-top:1px solid #d8efff70;border-bottom:1px solid var(--hair);position:relative
 }
 .ticket:before{content:"";position:absolute;left:0;top:-1px;width:32px;height:2px;background:var(--gold)}
+.ticket .go{white-space:nowrap}
 .field{
-  gap:clamp(8px,1.15vw,28px);padding:4px 2vw;min-height:clamp(58px,8.1vh,104px);position:relative;
-  text-align:left;justify-content:flex-start;white-space:nowrap;
+  gap:clamp(8px,1.15vw,28px);padding:4px 1vw;min-height:clamp(58px,8.1vh,104px);
+  text-align:left;white-space:nowrap;
 }
-.field:nth-of-type(1){padding-left:0}
-.field:not(:first-child):before{content:"";position:absolute;top:16%;bottom:16%;left:0;border-left:1px solid var(--hair)}
-.field:hover .insignia{color:var(--gold)}
-.field>.icon{height:16px;width:16px;opacity:.8;transition:transform .18s;align-self:center;transform:translateY(.49rem);stroke-width:2}
-.field:hover>.icon{transform:translateY(.66rem)}
+.field:first-child{padding-left:0;justify-content:flex-start}
+.field-value{
+  display:flex;align-items:center;gap:clamp(6px,.7vw,14px);width:max-content;
+  padding-bottom:4px;border-bottom:1px solid #b9d8e4a8;transition:border-color .18s
+}
+.field-value .icon{height:18px;width:18px;color:var(--gold);stroke-width:2.4;transition:transform .18s}
+.field:is(:active,:focus-visible) .field-value{border-color:var(--gold)}
+@media(hover:hover){
+  .field:hover .field-value{border-color:var(--gold)}
+  .field:hover .field-value .icon{transform:translateY(2px)}
+  .field:hover .insignia{color:var(--gold)}
+}
 .insignia{color:var(--light);transition:color .18s}
 .insignia .icon{height:clamp(28px,2.5vw,46px);width:clamp(28px,2.5vw,46px);stroke-width:1.48}
 .insignia .needle{display:block}
@@ -52,22 +60,21 @@
 .machine .icon:last-child{width:14px}
 .machine span{font-size:1.1em;letter-spacing:.12em}
 @media(max-width:1000px) {
- .field{padding-inline:1.6vw;gap:1vw}
+ .field{padding-inline:.65vw;gap:1vw}
  .insignia .icon{width:25px;height:25px}
  .ticket{grid-template-columns:1.39fr 1fr 1fr 1fr minmax(21%,auto)}
  .label small{font-size:10px}
- .label strong{font-size:16px}
- .field>.icon{height:14px;width:14px}
- .ticket .go{font-size:14px;padding:0 16px}
+ .label strong{font-size:clamp(13px,1.88vw,16px)}
+ .field-value .icon{height:16px;width:16px}
+ .ticket .go{font-size:14px;padding:0 1.5vw}
 }
 @media(max-height:540px) and (orientation:landscape){
  :root{--top:max(1.8vh,env(safe-area-inset-top));--floor:max(0px,env(safe-area-inset-bottom) - 9px);--left:max(4vw,env(safe-area-inset-left));--right:max(4vw,env(safe-area-inset-right))}
  .wordmark{top:38%}
  .ticket{padding:9px 0}
  .field{min-height:50px}
- .field>.icon{display:none}
+ .field-value{gap:4px;padding-bottom:3px}
  .label small{margin-bottom:2px}
- .label strong{font-size:clamp(13px,1.88vw,16px)}
  .go{min-height:48px;gap:6px}
  .ticket .go{font-size:clamp(12px,1.8vw,15px);padding:0 10px}
  .under{padding-top:0}
@@ -78,8 +85,7 @@
  .wordmark p{margin-top:.36em}
 }
 @media (max-width:760px) and (orientation:landscape) {
- .ticket .insignia,.field>.icon{display:none}
- .ticket .field:not(:first-child){justify-content:center}
+ .ticket .insignia{display:none}
  .ticket{grid-template-columns:1.5fr 1fr 1fr 1fr minmax(23%,auto)}
  .ticket .go{font-size:12px;letter-spacing:.03em}
 }
@@ -99,13 +105,13 @@
  }
  .wordmark p{margin-top:.39em}
  .title-fade{background:linear-gradient(180deg,#062848a8,#0922384d 22%,transparent 45%,transparent 51%,#061c2fab 70%,#061728fa)}
- .ticket{grid-template-columns:1.55fr 1fr 1fr 1fr;row-gap:2.2vh;padding:2vh 0 0;border-bottom:0}
+ .ticket{grid-template-columns:repeat(4,auto);row-gap:2.2vh;padding:2vh 0 0;border-bottom:0}
  .ticket .go{grid-column:1/-1;min-height:clamp(48px,7.3vh,75px);font-size:16px}
- .field{padding:0 1vw;justify-content:center;text-align:center;align-items:center;min-height:55px}
- .field .icon{width:24px;height:24px}
- .field>.icon,.field small{display:none}
- .field{flex-direction:column;gap:8px}
- .field:first-child{padding-left:0}
+ .field{padding:0;flex-direction:column;gap:8px;min-width:48px;min-height:55px}
+ .field:first-child{justify-content:center}
+ .insignia .icon{width:24px;height:24px}
+ .field small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .field-value{gap:clamp(2px,1vw,6px)}
  .field strong{font-size:clamp(12px,3.3vw,19px)}
  .under button{min-height:48px;font-size:10px}
 }
@@ -114,5 +120,6 @@
  .route-title span{gap:4px}
  .topline .route-title{letter-spacing:0}
  .ticket .field strong{font-size:11px}
+ .field-value .icon{width:14px;height:14px}
 }
 [data-device=touch] .under button{min-height:48px}
