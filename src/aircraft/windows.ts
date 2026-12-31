@@ -56,6 +56,7 @@ export class WetGlass {
     this.sideSlide.value.x+=(g.z*.053+.19*speed)*dt
     this.sideSlide.value.y+=g.y*dt*.061
     this.last=now
+    if(!this.atmo.showsDrops)return
     if(this.frame){
       // The finished view is already a texture, apart from its multisampled buffer.
       this.outside.value=this.frame.target.texture
