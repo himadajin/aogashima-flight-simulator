@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Weather } from '../sim/weather'
+import {DROPS_HIDDEN,DROPS_MOVE} from './drops'
 import {Shadows} from './shadows'
 import { EARTH_RADIUS } from '../world/terrain'
 
@@ -45,8 +46,10 @@ export class Atmosphere {
     uRotor:{value:new T.Vector4()},
     uQuality:{value:1},
   }
-  /** Enough rain to draw drops on the cabin windows after the scene. */
-  get wetsGlass(){return this.uniforms.uRain.value>=.054}
+  /** Enough rain for drops to slide on the cabin windows. */
+  get wetsGlass(){return this.uniforms.uRain.value>=DROPS_MOVE}
+  /** Enough rain to draw those drops after the scene. */
+  get showsDrops(){return this.uniforms.uRain.value>DROPS_HIDDEN}
   update(weather:Weather,eye:T.Vector3,quality:number,position:T.Vector3,rpm:number) {
     const u=this.uniforms
     u.uSun.value.copy(weather.sun)
