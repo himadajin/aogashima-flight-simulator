@@ -20,8 +20,9 @@ function row(id:Action,icon:Icon,name:string,detail='',disabled=false,checked=fa
   return `<button class="item" data-act="${id}" ${disabled?'disabled':''} ${checked?'aria-pressed="true"':''}>${ico(icon)}<b>${name}</b>
     ${detail?`<small>${detail}</small>`:''}${ico(checked?'Check':'ChevronRight')}</button>`
 }
-function options(id:ActionFamily,set:Record<string,string>,active:string|number){
-  return `<div class="segments">${Object.entries(set).map(([key,name])=>
+/** Pass pairs to choose the order of numeric keys, which objects always sort. */
+function options(id:ActionFamily,set:Record<string,string>|[string,string][],active:string|number){
+  return `<div class="segments">${(Array.isArray(set)?set:Object.entries(set)).map(([key,name])=>
     `<button data-act="${id}-${key}" aria-pressed="${String(active)===key}">${name}</button>`).join('')}</div>`
 }
 function range(id:string,label:string,low:number,high:number,step:number,value:number,unit:string){
@@ -272,7 +273,7 @@ function content(id:Panel,p:Preferences,w:Conditions,f:Flight,view:View,tab:Help
     case 'options':return '<h3>タッチ操作</h3>'+options('layout',TOUCH_LAYOUTS,p.touchLayout)+
       `<div class="pad-diagram">${sticks(p.touchLayout,'diagram')}</div>`+
       '<h3>描画品質</h3>'+options('quality',GRAPHICS,p.graphics)+'<h3>操縦補正</h3>'+options('response',ASSIST,p.assist)+
-      '<h3>画面の速度・高度の単位</h3>'+options('metric',{'0':'kt  /  ft','1':'km/h  /  m'},Number(p.metric))+
+      '<h3>画面の速度・高度の単位</h3>'+options('metric',[['1','km/h  /  m'],['0','kt  /  ft']],Number(p.metric))+
       range('volume','音量',0,100,1,p.volume,'%')+toggle('mute','サウンド',!p.muted)+
       toggle('reduce','カメラの揺れを抑える',p.reducedMotion)+toggle('auto-center','視点を自動で戻す',p.autoCenter)+
       row('credits','Info','クレジット')+'<p>保存が許可されている場合、このブラウザに設定と出発・搭乗条件が残ります。</p>'
@@ -282,7 +283,7 @@ function content(id:Panel,p:Preferences,w:Conditions,f:Flight,view:View,tab:Help
     case 'quit':case 'restart':return `<div class="confirm">${ico(id==='quit'?'Home':'RotateCcw')}<span>現在のフライトは終了します</span></div>
       <button class="go wide" data-act="confirm-${id}">${id==='quit'?'タイトルへ':'最初から飛ぶ'}</button>`
     case 'crash':return profile(f)+
-      (f.checkpoint?row('recover','RotateCcw','直前の安定飛行','高度 '+Math.round(f.checkpoint.pos.y)+' m'):'')+
+      (f.checkpoint?row('recover','RotateCcw','直前の安定飛行','高度 '+Math.round(f.checkpoint.pos.y*(p.metric?1:3.28084))+(p.metric?' m':' ft')):'')+
       row('confirm-restart','MapPin','出発地点',startLabel(f.start))+row('confirm-quit','Home','タイトルへ')+
       (f.checkpoint?'<p>安定飛行への復帰では天候を維持し、飛行中は巡航保持またはホバーで再開します。</p>':'')
   }

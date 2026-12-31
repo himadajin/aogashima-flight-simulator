@@ -25,7 +25,7 @@ const KEY='aogashima-flight/v1'
 export function defaults():Preferences{
   return {departure:'ocean',weather:{...INITIAL_WEATHER},graphics:'auto',assist:'standard',touchLayout:'game',touchHintSeen:false,
     reducedMotion:typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches,
-    autoCenter:true,seats:STANDARD_SEATS,fuel:FUEL.standard,volume:65,muted:false,metric:false}
+    autoCenter:true,seats:STANDARD_SEATS,fuel:FUEL.standard,volume:65,muted:false,metric:true}
 }
 export function parseOptions(raw:string):Preferences {
   const p=defaults()
