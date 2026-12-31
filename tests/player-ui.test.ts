@@ -53,6 +53,9 @@ test('new players move on the left and previous saves keep movement on the right
   assert.equal(old.touchLayout,'drone')
   assert.equal(old.volume,22)
   assert.equal(old.muted,true)
+  assert.equal(old.touchHintSeen,false)
+  assert.equal(parseOptions(JSON.stringify({...old,touchHintSeen:true})).touchHintSeen,true)
+  assert.equal(parseOptions('{"touchHintSeen":"false"}').touchHintSeen,false)
   for(const touchLayout of ['game','drone']){
     assert.equal(parseOptions(JSON.stringify({...old,touchLayout})).touchLayout,touchLayout)
     assert.deepEqual(parseAction('layout-'+touchLayout),['layout',touchLayout])

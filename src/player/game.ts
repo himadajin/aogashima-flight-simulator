@@ -231,11 +231,21 @@ export class Game {
     this.setWeather({})
     this.clearPanels()
     this.budget.reset()
-    if(!recover){
-      if(this.flight.grounded)this.showNote(document.body.dataset.device==='touch'?padName[padSides[this.preferences.touchLayout].lift]+' ↑　離陸':
-        document.body.dataset.device==='pad'?'RT　離陸':'R　離陸　　 W　前進','PlaneTakeoff',4)
-      else if(this.flight.mode==='tour')this.showNote('遊覧　 ·　 右の窓に青ヶ島','Orbit',3.6)
-      else this.showNote('巡航保持　 ·　 操縦で解除','Gauge',3.5)
+    if(!recover)this.departureNote()
+  }
+  private departureNote(){
+    const device=document.body.dataset.device
+    const p=this.preferences
+    const hint=device==='touch'&&!p.touchHintSeen?'\n景色をドラッグして見回す':''
+    if(this.flight.grounded){
+      const lift=padName[padSides[p.touchLayout].lift]
+      const text=device==='touch'?lift+' ↑　離陸':device==='pad'?'RT　離陸':'R　離陸　　 W　前進'
+      this.showNote(text+hint,'PlaneTakeoff',4)
+    }else if(this.flight.mode==='tour')this.showNote('遊覧　 ·　 右の窓に青ヶ島'+hint,'Orbit',3.6)
+    else this.showNote('巡航保持　 ·　 操縦で解除'+hint,'Gauge',3.5)
+    if(hint){
+      p.touchHintSeen=true
+      save(p)
     }
   }
   private changeView(view:View){

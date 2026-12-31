@@ -136,7 +136,7 @@ input[type=range]::-moz-range-track{height:3px;background:#d5e8f158}
 .trace span{display:flex;gap:12px;align-items:center;font-size:14px;letter-spacing:.08em}
 .trace>svg{display:block;width:100%;margin-top:6px}
 [data-panel=crash] [data-act=recover]{color:var(--ice)}
-#toast{display:flex;align-items:center;justify-content:center;gap:10px;position:absolute;bottom:max(2vh + 76px,14%);left:50%;transform:translate(-50%,-3px);padding:11px 18px;font-size:13px;font-weight:540;color:white;background:#03182ac9;border-radius:4px;opacity:0;transition:opacity .3s,transform .3s;white-space:nowrap;letter-spacing:.06em}
+#toast{display:flex;align-items:center;justify-content:center;gap:10px;position:absolute;bottom:max(2vh + 76px,14%);left:50%;transform:translate(-50%,-3px);padding:11px 18px;font-size:13px;font-weight:540;color:white;background:#03182ac9;border-radius:4px;opacity:0;transition:opacity .3s,transform .3s;white-space:pre;text-align:center;letter-spacing:.06em}
 #toast.active{opacity:1;transform:translate(-50%,3px)}
 #toast .icon{width:18px;height:18px;color:var(--ice)}
 @media (orientation:portrait){
