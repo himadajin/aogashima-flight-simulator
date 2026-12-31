@@ -24,8 +24,16 @@ function setup(){
   return {cabin,flight,weather,show,shadow,map:screens.material.map!}
 }
 
-test('instruments out of view are neither painted nor uploaded',()=>{
+test('the first sample is painted without waiting for the displays to come into view',()=>{
+  const {cabin,flight,weather}=setup()
+  cabin.update(flight,weather)
+  assert.equal(painted.filter(s=>s.startsWith('FUEL')).length,2)
+})
+
+test('instruments out of view are neither painted nor uploaded after the first sample',()=>{
   const {cabin,flight,weather,shadow,map}=setup()
+  cabin.update(flight,weather)
+  painted=[]
   const version=map.version
   for(let i=0;i<30;i++){
     flight.simTime+=.1
@@ -38,6 +46,9 @@ test('instruments out of view are neither painted nor uploaded',()=>{
 
 test('instruments coming into view show the latest sampled values once',()=>{
   const {cabin,flight,weather,show,map}=setup()
+  cabin.update(flight,weather)
+  show()
+  painted=[]
   const version=map.version
   for(const [fuel,hour] of [[900,8],[700,9.5]]){
     flight.simTime+=.1

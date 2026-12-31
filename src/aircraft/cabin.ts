@@ -206,8 +206,12 @@ export class Cabin {
   update(f:Flight,w:Weather) {
     for(const c of this.controls)c.rotation.set(-f.inputs.forward*.2,0,-f.inputs.right*.22)
     if(Math.abs(this.lastTime-f.simTime)<.075)return
+    const first=this.lastTime<0
     this.lastTime=f.simTime
     this.unpainted=read(f,w)
+    // The first paint is much slower than the rest. Get it over with on
+    // entering the cabin, not when the player turns to the displays.
+    if(first)this.paint()
     this.light.color.setHex(w.daylight>.72?0xc0cdd4:0xffd19d)
   }
   private paint(){
