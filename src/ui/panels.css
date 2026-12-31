@@ -26,6 +26,12 @@ body[data-menu=open] #base{opacity:0}
 [data-panel] h3{font-size:12px;font-weight:570;color:#cee2eb;letter-spacing:.12em;margin:20px 0 9px}
 .panel-body>h3:first-child{margin-top:3px}
 .segments{display:flex;align-items:stretch;gap:3px}
+.pad-diagram{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:12px 0;text-align:center}
+.pad-diagram .stick{position:relative;width:min(112px,90%);aspect-ratio:1;margin:auto;color:var(--ice)}
+.pad-diagram .gate{transform:scale(.81)}
+.pad-diagram .stick span{font-size:11px;color:var(--light)}
+.pad-diagram .stick i{background:#96dce42e;border-color:var(--ice)}
+.pad-diagram b{display:block;margin-top:4px;font-size:12px;font-weight:550;letter-spacing:.08em;color:var(--ice)}
 .segments button,.skies button{
   flex:1;min-height:48px;padding-inline:5px;
   font-weight:530;font-size:13px;background:#90bdda12;border:1px solid transparent;border-radius:3px;letter-spacing:.025em
@@ -130,7 +136,7 @@ input[type=range]::-moz-range-track{height:3px;background:#d5e8f158}
 .trace span{display:flex;gap:12px;align-items:center;font-size:14px;letter-spacing:.08em}
 .trace>svg{display:block;width:100%;margin-top:6px}
 [data-panel=crash] [data-act=recover]{color:var(--ice)}
-#toast{display:flex;align-items:center;justify-content:center;gap:10px;position:absolute;bottom:max(2vh + 76px,14%);left:50%;transform:translate(-50%,-3px);padding:11px 18px;font-size:13px;font-weight:540;color:white;background:#03182ac9;border-radius:4px;opacity:0;transition:opacity .3s,transform .3s;white-space:nowrap;letter-spacing:.06em}
+#toast{display:flex;align-items:center;justify-content:center;gap:10px;position:absolute;bottom:max(2vh + 76px,14%);left:50%;transform:translate(-50%,-3px);padding:11px 18px;font-size:13px;font-weight:540;color:white;background:#03182ac9;border-radius:4px;opacity:0;transition:opacity .3s,transform .3s;white-space:pre;text-align:center;letter-spacing:.06em}
 #toast.active{opacity:1;transform:translate(-50%,3px)}
 #toast .icon{width:18px;height:18px;color:var(--ice)}
 @media (orientation:portrait){

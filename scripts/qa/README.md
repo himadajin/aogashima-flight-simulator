@@ -18,7 +18,7 @@ node scripts/qa/journey.mjs --board desktop
 |---|---|---|---|
 | [routes.mjs](./routes.mjs) | URL | 全出発地点から自動航行し、失敗なく接地・到着して記録上の水平差が1.5 m以下。標高差分は事前読込、時間はシミュレーション内の秒数 | routes.json |
 | [drift.mjs](./drift.mjs) | URL | 白い点と横速度、水色の輪と目的地の左右、指標と昇降率を照合 | drift/ の画像、results.json |
-| [touch.mjs](./touch.mjs) | URL | 複数指の移動、画面回転やキャンセル後の入力解除 | 標準出力 |
+| [touch.mjs](./touch.mjs) | URL | 両配置の飛行・撮影、複数指の移動、画面回転やキャンセル後の入力解除、旧設定の移行・保存、初回案内 | 標準出力 |
 | [seams.mjs](./seams.mjs) | URL | 低空では直下の標高タイル、高空では基本地形を描画し、地形内部の抜けを検出 | 標準出力 |
 | [scenes.mjs](./scenes.mjs) | 端末（desktop） URL | 場面ごとに先頭30フレームを除く240フレームの描画間隔・負荷を記録 | scenes-端末.json |
 | [capture.mjs](./capture.mjs) | reference（既定）または sectors、任意で --touch | 固定視点または区画ごとの上空・低空を撮影 | reference/ または sectors/ の画像と端末別JSON |

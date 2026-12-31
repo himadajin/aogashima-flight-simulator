@@ -4,7 +4,11 @@ import {clamp,INITIAL_WEATHER,skies,type Conditions} from '../sim/weather'
 
 export const GRAPHICS={auto:'自動',low:'軽量',medium:'標準',high:'高精細'}
 export const ASSIST={relaxed:'やさしい',standard:'標準',direct:'ダイレクト'}
+export const TOUCH_LAYOUTS={game:'ゲーム操作',drone:'ドローン操作'}
+export type TouchLayout=keyof typeof TOUCH_LAYOUTS
 export type Preferences={
+  touchLayout:TouchLayout
+  touchHintSeen:boolean
   departure:Start
   weather:Conditions
   graphics:keyof typeof GRAPHICS
@@ -19,7 +23,7 @@ export type Preferences={
 }
 const KEY='aogashima-flight/v1'
 export function defaults():Preferences{
-  return {departure:'ocean',weather:{...INITIAL_WEATHER},graphics:'auto',assist:'standard',
+  return {departure:'ocean',weather:{...INITIAL_WEATHER},graphics:'auto',assist:'standard',touchLayout:'game',touchHintSeen:false,
     reducedMotion:typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches,
     autoCenter:true,seats:STANDARD_SEATS,fuel:FUEL.standard,volume:65,muted:false,metric:false}
 }
@@ -28,10 +32,15 @@ export function parseOptions(raw:string):Preferences {
   const num=(n:number,lo:number,hi:number,fallback:number)=>Number.isFinite(n)?clamp(n,lo,hi):fallback
   try{
     const v=JSON.parse(raw)
-    if(typeof v.departure==='string'&&Object.hasOwn(STARTS,v.departure))p.departure=v.departure
+    if(typeof v.departure==='string'&&Object.hasOwn(STARTS,v.departure)){
+      p.departure=v.departure
+      // Earlier saves always included a departure, but had no layout selector.
+      if(!Object.hasOwn(v,'touchLayout'))p.touchLayout='drone'
+    }
+    if(typeof v.touchLayout==='string'&&Object.hasOwn(TOUCH_LAYOUTS,v.touchLayout))p.touchLayout=v.touchLayout
     if(typeof v.assist==='string'&&Object.hasOwn(ASSIST,v.assist))p.assist=v.assist
     if(typeof v.graphics==='string'&&Object.hasOwn(GRAPHICS,v.graphics))p.graphics=v.graphics
-    for(const id of ['metric','autoCenter','reducedMotion','muted'] as const)if(typeof v[id]==='boolean')p[id]=v[id]
+    for(const id of ['metric','autoCenter','reducedMotion','muted','touchHintSeen'] as const)if(typeof v[id]==='boolean')p[id]=v[id]
     // A valid seat mask takes precedence over the count-only passengers format.
     p.seats=Number.isInteger(v.seats)&&v.seats>=0&&v.seats<=FULL_CABIN?
       v.seats:standardSeats(num(v.passengers,0,9,5))

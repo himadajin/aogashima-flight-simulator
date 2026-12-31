@@ -153,13 +153,13 @@ body[data-hud=off] #hud:not(.quiet)+#restore-hud{display:flex}
 .touch [data-stick] *{pointer-events:none}
 .touch [data-stick=right]{left:auto;right:var(--outer)}
 .touch [data-stick].engaged{opacity:1}
-.touch .gate{height:100%;width:100%;stroke-width:1.1}
-.touch i{position:absolute;width:29%;height:29%;top:35.5%;left:35.5%;border-radius:50%;background:#e0f6ff41;border:1px solid #e0f6ffde;transform:translate(var(--dx,0px),var(--dy,0px));transition:transform .2s}
+.stick .gate{display:block;height:100%;width:100%;stroke-width:1.1;transform:scale(.91)}
+.stick i{position:absolute;width:29%;height:29%;top:35.5%;left:35.5%;border-radius:50%;background:#e0f6ff41;border:1px solid #e0f6ffde;transform:translate(var(--dx,0px),var(--dy,0px));transition:transform .2s}
 .touch .engaged i{background:#ffc27a92;border-color:var(--gold);transition:none}
-.touch span{font-size:10px;white-space:nowrap;position:absolute;left:50%;top:6.1%;transform:translate(-50%,-50%);font-weight:600}
-.touch span:nth-last-child(3){left:94%;top:50%}
-.touch span:nth-last-child(2){top:94%}
-.touch span:last-child{left:6%;top:50%}
+.stick span{font-size:10px;white-space:nowrap;position:absolute;left:50%;top:6.1%;transform:translate(-50%,-50%);font-weight:600}
+.stick span:nth-last-child(3){left:94%;top:50%}
+.stick span:nth-last-child(2){top:94%}
+.stick span:last-child{left:6%;top:50%}
 [data-device=touch] .command [data-act=cameras],[data-device=touch] .command [data-act=controls],
 [data-device=touch] .command kbd,[data-device=touch] #photo-keys{display:none}
 [data-device=touch] .command button{min-width:48px;padding-inline:12px}
