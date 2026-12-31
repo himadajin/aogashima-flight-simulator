@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Flight} from '../sim/flight'
 import type {Atmosphere} from '../graphics/atmosphere'
+import type {Frame} from '../graphics/frame'
 import {skin} from './fuselage'
 import {loft} from './parts'
 import drops from '../graphics/glsl/drops.glsl?raw'
@@ -11,13 +12,14 @@ export class WetGlass {
   private readonly panes=new T.Group()
   private readonly inverse=new T.Quaternion()
   private readonly size=new T.Vector2()
-  private readonly outside={value:null as T.FramebufferTexture|null}
+  private readonly outside={value:null as T.Texture|null}
   private readonly frontSlide={value:new T.Vector2()}
   private readonly sideSlide={value:new T.Vector2()}
+  private copy?:T.FramebufferTexture
   private last=-1
   private readonly speed={value:0}
   private readonly gravity={value:new T.Vector3()}
-  constructor(private readonly atmo:Atmosphere){
+  constructor(private readonly atmo:Atmosphere,private readonly frame?:Frame){
     const material=new T.ShaderMaterial({
       side:T.BackSide,depthWrite:false,
       uniforms:{...atmo.uniforms,uOutside:this.outside,uResolution:{value:this.size},
@@ -40,12 +42,6 @@ export class WetGlass {
     if(this.atmo.uniforms.uRain.value<.054)return
     renderer.getDrawingBufferSize(this.size)
     const {x:w,y:h}=this.size
-    let tex=this.outside.value
-    if(!tex||tex.image.width!==w||tex.image.height!==h){
-      tex?.dispose()
-      tex=this.outside.value=new T.FramebufferTexture(w,h)
-      tex.minFilter=tex.magFilter=T.LinearFilter
-    }
     this.panes.position.copy(body.position)
     this.panes.quaternion.copy(body.quaternion)
     this.inverse.copy(body.quaternion).invert()
@@ -60,7 +56,22 @@ export class WetGlass {
     this.sideSlide.value.x+=(g.z*.053+.19*speed)*dt
     this.sideSlide.value.y+=g.y*dt*.061
     this.last=now
-    renderer.copyFramebufferToTexture(tex)
+    if(this.frame){
+      // The finished view is already a texture, apart from its multisampled buffer.
+      this.outside.value=this.frame.target.texture
+      this.frame.begin(renderer)
+      renderer.render(this.panes,cam)
+      this.frame.present(renderer)
+      return
+    }
+    let copy=this.copy
+    if(!copy||copy.image.width!==w||copy.image.height!==h){
+      copy?.dispose()
+      copy=this.copy=new T.FramebufferTexture(w,h)
+      copy.minFilter=copy.magFilter=T.LinearFilter
+      this.outside.value=copy
+    }
+    renderer.copyFramebufferToTexture(copy)
     renderer.render(this.panes,cam)
   }
 }

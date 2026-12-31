@@ -148,7 +148,8 @@ class Grove {
     const mat=new T.ShaderMaterial({uniforms:{...w.atmo.uniforms,...w.sky.uniforms,uCanopy:{value:atlas},uRadius:this.range,uReliefRadius:{value:info.field.relief.radius}},vertexShader:vertex,fragmentShader:fragment})
     this.mesh=new T.Mesh(g,mat)
     this.mesh.frustumCulled=false
-    this.mesh.renderOrder=4
+    // Before the land and sea, so that the ground behind a tree is not shaded.
+    this.mesh.renderOrder=.5
     if(!near)this.cast(w,mat.uniforms)
   }
   private updateRelief(block:Tile){
@@ -279,7 +280,7 @@ class Grove {
     this.range.value=radius
     this.age++
     this.clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
-    this.frustum.setFromProjectionMatrix(this.clip)
+    this.frustum.setFromProjectionMatrix(this.clip,T.WebGLCoordinateSystem,cam.reversedDepth)
     this.last.copy(p);this.lastQ.copy(cam.quaternion)
     const blocks:Tile[]=[]
     for(let j=Math.floor((p.z-radius)/d);j<=Math.floor((p.z+radius)/d);j++){
