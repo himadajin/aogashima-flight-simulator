@@ -70,6 +70,7 @@ void main(){
     for(int i=0;i<8;i++){
       float diff=(sampleZ(point+dist*slope)-h)/dist-uSun.y;
       vShadow=min(vShadow,1.-smoothstep(.01,.18,diff));
+      if(vShadow==0.)break;
       dist*=1.93;
     }
  }

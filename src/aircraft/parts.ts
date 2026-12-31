@@ -61,7 +61,7 @@ export function join(parent:T.Group) {
   const inv=parent.matrixWorld.clone().invert()
   parent.traverse(child=>{
     if(!(child instanceof T.Mesh)||Array.isArray(child.material))return
-    const geo=child.geometry.index?child.geometry.toNonIndexed():child.geometry.clone()
+    const geo:T.BufferGeometry=child.geometry.clone()
     geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,child.matrixWorld))
     for(const key in geo.attributes)if(!['normal','uv','position'].includes(key))geo.deleteAttribute(key)
     if(!geo.getAttribute('uv'))geo.setAttribute('uv',new T.BufferAttribute(new Float32Array(geo.getAttribute('position').count*2),2))
@@ -70,7 +70,10 @@ export function join(parent:T.Group) {
   })
   parent.clear()
   for(const [mat,geos] of batches) {
-    const g=mergeGeometries(geos)
+    // Shared vertices survive only if every fitting has an index. Vertices are
+    // never welded, so that normals and texture seams stay as they were.
+    const indexed=geos.every(geo=>geo.index)
+    const g=mergeGeometries(indexed?geos:geos.map(geo=>geo.index?geo.toNonIndexed():geo))
     const m=add(parent,g,mat)
     m.castShadow=m.receiveShadow=true
     for(const item of geos)item.dispose()
