@@ -47,7 +47,9 @@ export class Cover {
     if(i<0||j<0||i>=this.cols||j>=this.rows)return 0
     return this.samples[this.cols*j+i]
   }
-  static async load(field:HeightField,buildings:Building[]){
-    return new Cover(field,new Uint8Array(await fetchBinary(field.spec.id+'-cover.bin')),buildings)
+  /** Start the download at once. Roof heights need the city, so build only when both are here. */
+  static async load(field:HeightField,city:Promise<Building[]>){
+    const [data,buildings]=await Promise.all([fetchBinary(field.spec.id+'-cover.bin'),city])
+    return new Cover(field,new Uint8Array(data),buildings)
   }
 }
