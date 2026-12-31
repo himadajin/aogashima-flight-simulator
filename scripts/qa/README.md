@@ -22,10 +22,29 @@ node scripts/qa/journey.mjs --board desktop
 | [seams.mjs](./seams.mjs) | URL | 低空では直下の標高タイル、高空では基本地形を描画し、地形内部の抜けを検出 | 標準出力 |
 | [scenes.mjs](./scenes.mjs) | 端末（desktop） URL | 場面ごとに先頭30フレームを除く240フレームの描画間隔・負荷を記録 | scenes-端末.json |
 | [capture.mjs](./capture.mjs) | reference（既定）または sectors、任意で --touch | 固定視点または区画ごとの上空・低空を撮影 | reference/ または sectors/ の画像と端末別JSON |
+| [compare.mjs](./compare.mjs) | 変更前のURL 変更後のURL、任意で場面名（全7場面）、--q 描画品質（0.53） | 変更前を2回、変更後を1回撮影し、差が「変更前どうしの最大差+2」以内か判定。超えると終了コード1 | compare/ の results.json、不合格の場面の画像 |
 | [reel.mjs](./reel.mjs) | dawn、day、dusk、night から複数可（全種類） | 海岸周回と着陸を収録。接地の継続と残距離を確認 | reels/ の動画と撮影条件 |
 | [journey.mjs](./journey.mjs) | --board、--window、端末名は複数可（両端末、--window ではdesktopのみ） | 通常は着陸、--window は客席からの自動旋回を確認。両端末の収録時は飛行状態を照合 | journey/ または window/ の映像と飛行記録 |
 
 動画の生成にはFFmpegが必要。`journey.mjs --board` は静止画を保存し、FFmpegは不要。収録では物理演算を固定刻みで進めるため、動画の再生速度から端末の描画性能は求められない。`capture.mjs` の画像を比較するときは、JSONの `waitEnd`（読込待ちを終えた理由）と `terrain`（対象タイルと描画中の標高・画像）を確認する。
+
+### 変更前後の画像比較
+
+変更前のコードを別のフォルダーに用意し、両方の開発サーバーを起動してから比較する。
+
+```sh
+git worktree add ../aogashima-before origin/main
+(cd ../aogashima-before && npm ci && npm run dev -- --port 5188 --strictPort)
+# 別のターミナル、変更後のフォルダー
+npm run dev -- --port 5190 --strictPort
+# さらに別のターミナル
+node scripts/qa/compare.mjs http://127.0.0.1:5188/ http://127.0.0.1:5190/
+node scripts/qa/compare.mjs http://127.0.0.1:5188/ http://127.0.0.1:5190/ village pilot --q 1
+```
+
+場面は `ocean-wind`、`west-shore`、`village`、`cumulus-dusk`、`pilot`、`rain-pilot`、`hachi-night`。各場面で地形の読み込みを待ち、雲と雨滴の履歴を初期化して4フレーム描く。差は0〜255の段階で、許容値の2は[pixels.ts](./pixels.ts)に定義した仮の値。`-diff.png` は差を32倍に強調した画像。結果は実行のたびに消える。
+
+静止した場面だけを比べるため、移動中の欠落やちらつき、描画性能は別に確認する。Google Chrome以外のChromiumを使う場合は、実行ファイルを環境変数 `CHROME_PATH` で指定する。
 
 ### 開発用URL
 
