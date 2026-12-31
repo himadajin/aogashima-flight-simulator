@@ -8,10 +8,10 @@ import assert from 'node:assert/strict'
 const [url=STATIC_URL,kind='desktop',start='hachi']=process.argv.slice(2)
 const touch=isTouch(kind)
 assert(['aoga','hachi'].includes(start),'Expected aoga or hachi')
-// Fresh profiles show the aircraft datum above mean sea level in feet.
+// Fresh profiles show the aircraft datum above mean sea level in metres.
 const destination=start==='hachi'?'aoga':'hachi'
-const arrivalAltitudeFt={aoga:893,hachi:297}
-const toleranceFt=3
+const arrivalAltitudeM={aoga:272,hachi:91}
+const toleranceM=1
 const folder=siteOutput(url,'soak-'+kind+'-'+start)
 const viewport=touch?{width:844,height:390}:{width:1440,height:810}
 await mkdir(folder,{recursive:true})
@@ -49,6 +49,10 @@ try{
   }
   for(const name of ['locations','start-'+start,'apply','depart','assist','route'])await click(name)
   await page.locator('#hud[data-mode=route]').waitFor({state:'attached'})
+  // The units are filled in by the first instrument update.
+  await page.locator('#height-unit').filter({hasText:/\S/}).waitFor({state:'attached'})
+  assert.equal(await page.locator('#speed-unit').textContent(),'km/h')
+  assert.equal(await page.locator('#height-unit').textContent(),'ALT  m')
   // Sample in the tab to measure the app's presentation rhythm. Node IPC,
   // screen recording, screenshots and extra polling are kept out of the loop.
   const summary=await page.evaluate(async()=>{
@@ -125,8 +129,8 @@ try{
   assert.equal(summary.mode,'manual')
   // The display rounds to metres. routes.mjs checks the simulated position.
   assert.equal(summary.range,'0 m')
-  assert(Math.abs(Number(summary.altitude)-arrivalAltitudeFt[destination])<toleranceFt,
-    'Unexpected arrival altitude at '+destination+' (ft)')
+  assert(Math.abs(Number(summary.altitude)-arrivalAltitudeM[destination])<=toleranceM,
+    'Unexpected arrival altitude at '+destination+' (m)')
   assert(summary.minutes.length>=20)
   assert(startup.transferred<=READY_TRANSFER_BYTES,'First interaction exceeded 20 MB')
   assert(summary.transfer<=FLIGHT_TRANSFER_BYTES,'Flight exceeded 80 MB')

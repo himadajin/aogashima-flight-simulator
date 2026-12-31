@@ -73,7 +73,7 @@ node scripts/qa/browser.mjs chrome "$base" touch
 
 | スクリプト | 引数（省略時） | 判定・記録 | 出力 |
 |---|---|---|---|
-| [browser.mjs](./browser.mjs) | エンジン（chrome） URL（開発版） 端末（desktop） | 操作と設定保持。視点ごとの構図は画像を目視 | エンジン・端末別の画像と report.json |
+| [browser.mjs](./browser.mjs) | エンジン（chrome） URL（開発版） 端末（desktop） | 操作と設定保持、表示単位の初期値と切替。視点ごとの構図は画像を目視 | エンジン・端末別の画像と report.json |
 | [keyboard.mjs](./keyboard.mjs) | エンジン（chrome） URL | キー操作とフォーカス復帰 | 標準出力 |
 | [pages.mjs](./pages.mjs) | URL、任意で --files、--update | 初回・再訪と設定保持。--files は手元の dist の各ファイルを配信先とバイト単位で照合 | pages/ の画像・JSONと比較結果 |
 | [layout.mjs](./layout.mjs) | URL、任意で --cutouts | はみ出し・重なり・操作領域。--cutouts で表示範囲を制限 | layout/ または cutouts/ の result.json |
@@ -87,7 +87,7 @@ URL省略時は `browser.mjs` のみ開発版、ほかは上記 `base` の配信
 ## 計測値の読み方
 
 - 転送量は Resource Timing の resource エントリーの `transferSize` 合計。ページ本体を除く。`body[data-ready=true]` の成立後（pages はフォントの準備後）に計測し、pages・mobile・soak の起動時は20,000,000バイト以下。mobile の島の表示までと soak の全行程は累計80,000,000バイト以下。
-- soak の着陸後の表示高度は機体の基準点で青ヶ島893 ft、八丈島297 ft、許容する差は各3 ft未満。残距離の「0 m」は丸めた表示。位置誤差には routes の記録を使う。
+- soak の着陸後の表示高度は機体の基準点で、青ヶ島272 m、八丈島91 m、許容する差は各1 m以内。開始時に速度と高度の表示が km/h・m であることも確認する。残距離の「0 m」は丸めた表示。位置誤差には routes の記録を使う。
 - 描画間隔は録画やほかの描画試験を止めて計測する。95パーセンタイルは昇順の n 件のうち、0始まりで `floor(0.95 × (n − 1))` 番目。soak の `over50` は50.1 msを超えた回数。
 
 ## ブラウザを使わない検査

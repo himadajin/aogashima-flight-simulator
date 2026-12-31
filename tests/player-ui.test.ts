@@ -86,3 +86,26 @@ test('flight, photo, settings and help agree on the selected stick layout',()=>{
     assert.ok(help.includes('上昇・下降</span><kbd>'+(game?'右':'左')+'パッド ↕'))
   }
 })
+
+test('metric units are the default and saved choices are kept',()=>{
+  assert.equal(defaults().metric,true)
+  for(const raw of ['{}','','broken','null','{"departure":"hachi","volume":22}','{"metric":"false"}','{"metric":0}','{"metric":null}']){
+    assert.equal(parseOptions(raw).metric,true,raw)
+  }
+  for(const metric of [true,false]){
+    assert.equal(parseOptions(JSON.stringify({...defaults(),metric})).metric,metric)
+  }
+})
+
+test('settings and the recovery altitude follow the selected units',()=>{
+  const p=defaults(),flight=new Flight({height:()=>0})
+  flight.position.y=100
+  flight.checkpoint=flight.snapshot()
+  for(const [metric,altitude] of [[true,'高度 100 m'],[false,'高度 328 ft']] as const){
+    p.metric=metric
+    const settings=panel('options',p,p.weather,flight,'chase','keys',true)
+    assert.ok(settings.includes('data-act="metric-'+Number(metric)+'" aria-pressed="true"'))
+    assert.ok(settings.indexOf('metric-1')<settings.indexOf('metric-0'))
+    assert.ok(panel('crash',p,p.weather,flight,'chase','keys',true).includes(altitude+'<'))
+  }
+})
