@@ -69,6 +69,8 @@ void main(){
    prev=end;
    vec3 p=uEye+rd*t;
    float h=(p.y-uBase)/uDepth+.16*(n2(p.xz*.0016-uWeatherOffset*.0016)-.55);
+   // field() is exactly zero outside 0..1, so skip only this sample's noise.
+   if(h<=0.||h>=1.)continue;
    float density=weather(p);
    if(density>.86-uCover*.9){
     float a=field(p,h,density,false);
