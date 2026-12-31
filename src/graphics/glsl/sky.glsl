@@ -75,8 +75,14 @@ void main(){
    if(density>.86-uCover*.9){
     float a=field(p,h,density,false);
     if(a>.005){
-     float shadow=field(p+sun*122.,h+122.*sun.y/uDepth,density,true);
-     if(uQuality>.29)shadow=shadow*.68+.5*field(p+sun*255.,h+255.*sun.y/uDepth,weather(p+sun*255.),true);
+     // The light direction always points up, so shadow samples can only leave through the top.
+     float nearH=h+122.*sun.y/uDepth,shadow=0.;
+     if(nearH<1.)shadow=field(p+sun*122.,nearH,density,true);
+     if(uQuality>.29){
+      float farH=h+255.*sun.y/uDepth,distant=0.;
+      if(farH<1.)distant=field(p+sun*255.,farH,weather(p+sun*255.),true);
+      shadow=shadow*.68+.5*distant;
+     }
      float silver=pow(mu,12.)*.31+pow(mu,70.)*.67;
      float lit=sat(.55+h*.52-.72*shadow-.15*a+.45*(1.-overcast())*h);
      vec3 tint=mix(shade,direct,lit*(1.-.45*overcast()));
