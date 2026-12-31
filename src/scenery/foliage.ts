@@ -2,6 +2,7 @@ import * as T from 'three'
 import {type Cover} from '../world/cover'
 import type {World} from '../graphics/world'
 import {random} from '../graphics/atmosphere'
+import {ChunkPacker,STRIDE,updateRelief,type Chunk} from './chunks'
 import common from '../graphics/glsl/common.glsl?raw'
 import shade from '../graphics/glsl/shade.glsl?raw'
 import clouds from '../graphics/glsl/cloud-layer.glsl?raw'
@@ -113,12 +114,12 @@ const shadowFragment=`
     gl_FragColor=vec4(1.);
   }`
 
-const CHUNK=120,STRIDE=6
+const CHUNK=120
 const empty=new Float32Array()
-interface Tile {time:number;data:Float32Array;volume:T.Sphere;revision:number}
+interface Tile extends Chunk {time:number;volume:T.Sphere}
 class Grove {
   private cache=new Map<number,Tile>()
-  private readonly attr:T.InstancedInterleavedBuffer
+  private readonly packer:ChunkPacker
   private readonly range={value:0}
   readonly mesh:T.Mesh<T.InstancedBufferGeometry,T.ShaderMaterial>
   private readonly frustum=new T.Frustum()
@@ -143,20 +144,13 @@ class Grove {
   }
   constructor(w:World,readonly info:Cover,atlas:T.Texture,private near:boolean){
     const {g,attr}=this.geometry(near?52000:160000)
-    this.attr=attr
+    this.packer=new ChunkPacker(attr)
     this.step=near?24:CHUNK
     const mat=new T.ShaderMaterial({uniforms:{...w.atmo.uniforms,...w.sky.uniforms,uCanopy:{value:atlas},uRadius:this.range,uReliefRadius:{value:info.field.relief.radius}},vertexShader:vertex,fragmentShader:fragment})
     this.mesh=new T.Mesh(g,mat)
     this.mesh.frustumCulled=false
     this.mesh.renderOrder=4
     if(!near)this.cast(w,mat.uniforms)
-  }
-  private updateRelief(block:Tile){
-    const surface=this.info.field
-    if(block.revision===surface.relief.revision)return
-    const source=block.data
-    for(let i=0;i<source.length;i+=STRIDE)source[i+5]=surface.relief.at(source[i],source[i+2])
-    block.revision=surface.relief.revision
   }
 
   // Re-project the same crowns from the sun. Include off-screen trees that
@@ -180,7 +174,7 @@ class Grove {
       for(const block of nearby){
         const data=block.data
         if(size+data.length>attr.array.length)break
-        this.updateRelief(block)
+        updateRelief(block,this.info.field.relief)
         attr.array.set(data,size)
         size+=data.length
       }
@@ -259,7 +253,7 @@ class Grove {
       }
     }
     const center=new T.Vector3(x0+d/2,(low+high)/2,z0+d/2)
-    return {time:this.age,revision:-1,data:points.length?new Float32Array(points):empty,
+    return {time:this.age,revision:-1,version:0,data:points.length?new Float32Array(points):empty,
       volume:new T.Sphere(center,points.length?Math.hypot(d*.75,(high-low)*.5)+13:0)}
   }
   update(cam:T.PerspectiveCamera,q:number){
@@ -300,21 +294,17 @@ class Grove {
       }
     }
     blocks.sort((a,b)=>p.distanceToSquared(a.volume.center)-p.distanceToSquared(b.volume.center))
-    const dest=this.attr.array
-    let offset=0
+    this.packer.begin()
     for(const block of blocks){
-      const source=block.data
-      if(offset+source.length>dest.length)break
+      if(!this.packer.fits(block))break
       // Evaluate the same height correction as the land shader. Keeping
       // base and delta separate lets roots follow the fade back to coarse LOD.
-      if(p.distanceTo(block.volume.center)<reliefRadius+20+block.volume.radius)this.updateRelief(block)
-      dest.set(source,offset);offset+=source.length
+      if(p.distanceTo(block.volume.center)<reliefRadius+20+block.volume.radius)updateRelief(block,surface.relief)
+      this.packer.push(block)
     }
-    this.attr.clearUpdateRanges()
-    if(offset>0)this.attr.addUpdateRange(0,offset)
-    this.attr.needsUpdate=true
-    this.mesh.geometry.instanceCount=offset/STRIDE
-    this.mesh.visible=!!offset
+    const size=this.packer.finish()
+    this.mesh.geometry.instanceCount=size/STRIDE
+    this.mesh.visible=!!size
     if(this.age%14===0)for(const [k,b] of this.cache)if(this.age-b.time>19)this.cache.delete(k)
   }
 }
