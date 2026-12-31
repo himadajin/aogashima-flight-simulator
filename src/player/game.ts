@@ -14,6 +14,7 @@ import {Soundscape} from './sound'
 import {instruments,photoHUD,HUD,MODES} from '../ui/hud'
 import {panel, HEADINGS, hours, solarPosition,loadSummary, type HelpTab,type Panel} from '../ui/panels'
 import {ico, type Icon} from '../ui/symbols'
+import {padName,padSides,sticks} from '../ui/touch'
 import {title} from '../ui/title'
 
 type Screen='title'|'flight'|'photo'
@@ -140,10 +141,10 @@ export class Game {
     if(this.hideHUD)this.note.classList.remove('active')
     if(this.screen==='title')this.base.innerHTML=title(this.preferences)
     else if(this.screen==='flight'&&!this.base.querySelector('#hud')){
-      this.base.innerHTML=instruments()
+      this.base.innerHTML=instruments(this.preferences.touchLayout)
       this.hud=new HUD()
     }else if(this.screen==='photo'&&!this.base.querySelector('#photo')){
-      this.base.innerHTML=photoHUD()
+      this.base.innerHTML=photoHUD(this.preferences.touchLayout)
       this.hud=undefined
     }
     const cur=this.current,prev=document.activeElement
@@ -230,11 +231,21 @@ export class Game {
     this.setWeather({})
     this.clearPanels()
     this.budget.reset()
-    if(!recover){
-      if(this.flight.grounded)this.showNote(document.body.dataset.device==='touch'?'左パッド ↑　離陸':
-        document.body.dataset.device==='pad'?'RT　離陸':'R　離陸　　 W　前進','PlaneTakeoff',4)
-      else if(this.flight.mode==='tour')this.showNote('遊覧　 ·　 右の窓に青ヶ島','Orbit',3.6)
-      else this.showNote('巡航保持　 ·　 操縦で解除','Gauge',3.5)
+    if(!recover)this.departureNote()
+  }
+  private departureNote(){
+    const device=document.body.dataset.device
+    const p=this.preferences
+    const hint=device==='touch'&&!p.touchHintSeen?'\n景色をドラッグして見回す':''
+    if(this.flight.grounded){
+      const lift=padName[padSides[p.touchLayout].lift]
+      const text=device==='touch'?lift+' ↑　離陸':device==='pad'?'RT　離陸':'R　離陸　　 W　前進'
+      this.showNote(text+hint,'PlaneTakeoff',4)
+    }else if(this.flight.mode==='tour')this.showNote('遊覧　 ·　 右の窓に青ヶ島'+hint,'Orbit',3.6)
+    else this.showNote('巡航保持　 ·　 操縦で解除'+hint,'Gauge',3.5)
+    if(hint){
+      p.touchHintSeen=true
+      save(p)
     }
   }
   private changeView(view:View){
@@ -391,6 +402,12 @@ export class Game {
       if(action==='mute'){p.muted=!p.muted;this.unlock()}
       if(action==='auto-center')p.autoCenter=!p.autoCenter
       if(action==='reduce')p.reducedMotion=!p.reducedMotion
+      if(family==='layout'){
+        p.touchLayout=arg
+        // Resuming a paused flight keeps its existing instrument nodes.
+        const touch=this.base.querySelector('#hud .touch')
+        if(touch)touch.innerHTML=sticks(arg)
+      }
       if(family==='response')p.assist=arg
       if(family==='quality')p.graphics=arg
       if(family==='metric')p.metric=arg==='1'

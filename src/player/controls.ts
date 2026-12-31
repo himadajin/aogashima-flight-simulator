@@ -40,7 +40,7 @@ interface Actions {
   unlock():void
 }
 interface Tap {x:number;y:number;time:number}
-interface Finger {x:number;y:number;tap?:Tap;stick?:'left'|'right';control?:HTMLElement}
+interface Finger {x:number;y:number;tap?:Tap;stick?:'move'|'lift';control?:HTMLElement}
 
 /** Keyboard, pointer, two simultaneous touch sticks and a standard gamepad share one command vector. */
 export class Controls {
@@ -138,7 +138,9 @@ export class Controls {
     const f:Finger={x:e.clientX,y:e.clientY}
     const stick=el.closest<HTMLElement>('[data-stick]')
     if(stick){
-      f.stick=stick.dataset.stick as 'left'|'right'
+      const axis=stick.dataset.axis
+      if(axis!=='move'&&axis!=='lift')return
+      f.stick=axis
       if([...this.fingers.values()].some(p=>p.stick===f.stick))return
       f.control=stick
       const rect=stick.getBoundingClientRect()
@@ -171,7 +173,7 @@ export class Controls {
       dx/=len;dy/=len
       f.control.style.setProperty('--dx',dx*radius+'px')
       f.control.style.setProperty('--dy',dy*radius+'px')
-      if(f.stick==='left'){this.touch.yaw=dx;this.touch.lift=-dy}
+      if(f.stick==='lift'){this.touch.yaw=dx;this.touch.lift=-dy}
       else{this.touch.right=dx;this.touch.forward=-dy}
     }else{
       const other=[...this.fingers.values()].find(other=>other!==f&&!other.stick)
@@ -195,8 +197,8 @@ export class Controls {
         this.recentTap=undefined
       }else this.recentTap={x:f.tap.x,y:f.tap.y,time:end.timeStamp}
     }else if(!f.stick)this.recentTap=undefined
-    if(f.stick==='left'){this.touch.yaw=0;this.touch.lift=0}
-    if(f.stick==='right'){this.touch.right=0;this.touch.forward=0}
+    if(f.stick==='lift'){this.touch.yaw=0;this.touch.lift=0}
+    if(f.stick==='move'){this.touch.right=0;this.touch.forward=0}
     f.control?.classList.remove('engaged')
     f.control?.style.removeProperty('--dx')
     f.control?.style.removeProperty('--dy')

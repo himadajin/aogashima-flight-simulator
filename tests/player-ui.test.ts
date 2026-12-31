@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {parseAction} from '../src/player/actions'
-import {defaults} from '../src/player/options'
+import {defaults,parseOptions} from '../src/player/options'
 import {Flight, STARTS, type Start} from '../src/sim/flight'
 import {DEG} from '../src/sim/weather'
 import {instruments, photoHUD} from '../src/ui/hud'
@@ -21,7 +21,7 @@ test('commands and parameterized actions preserve their exact identifiers',()=>{
 test('all flight, photo and dialog actions resolve to input commands',()=>{
   const p=defaults(),flight=new Flight({height:()=>0})
   flight.checkpoint=flight.snapshot()
-  const screens=[instruments(),photoHUD()]
+  const screens=[instruments(p.touchLayout),photoHUD(p.touchLayout)]
   for(const id of Object.keys(HEADINGS) as Panel[]){
     screens.push(panel(id,p,p.weather,flight,'chase','keys',true))
   }
@@ -43,5 +43,46 @@ test('departure speeds are in m/s and headings convert from degrees to radians',
     assert.ok(Math.cos(flight.heading-start.headingDeg*DEG)>1-1e-9)
     if(flight.grounded)assert.equal(flight.position.y,90+flight.frame.datumHeightM.spawn)
     assert.equal(flight.rotorSpeedRatio,1)
+  }
+})
+
+test('new players move on the left and previous saves keep movement on the right',()=>{
+  assert.equal(defaults().touchLayout,'game')
+  assert.equal(parseOptions('{}').touchLayout,'game')
+  const old=parseOptions('{"departure":"hachi","volume":22,"muted":true}')
+  assert.equal(old.touchLayout,'drone')
+  assert.equal(old.volume,22)
+  assert.equal(old.muted,true)
+  assert.equal(old.touchHintSeen,false)
+  assert.equal(parseOptions(JSON.stringify({...old,touchHintSeen:true})).touchHintSeen,true)
+  assert.equal(parseOptions('{"touchHintSeen":"false"}').touchHintSeen,false)
+  for(const touchLayout of ['game','drone']){
+    assert.equal(parseOptions(JSON.stringify({...old,touchLayout})).touchLayout,touchLayout)
+    assert.deepEqual(parseAction('layout-'+touchLayout),['layout',touchLayout])
+  }
+  for(const touchLayout of ['unknown','constructor',['drone'],null]){
+    assert.equal(parseOptions(JSON.stringify({...old,touchLayout})).touchLayout,'game')
+  }
+  assert.equal(parseAction('layout-other'),undefined)
+})
+
+test('flight, photo, settings and help agree on the selected stick layout',()=>{
+  const p=defaults(),flight=new Flight({height:()=>0})
+  for(const layout of ['game','drone'] as const){
+    p.touchLayout=layout
+    const game=layout==='game'
+    for(const screen of [instruments(layout),photoHUD(layout)]){
+      assert.ok(screen.includes('data-stick="left" data-axis="'+(game?'move':'lift')+'"'))
+      assert.ok(screen.includes('data-stick="right" data-axis="'+(game?'lift':'move')+'"'))
+    }
+    const settings=panel('options',p,p.weather,flight,'chase','touch',true)
+    assert.ok(settings.includes('data-act="layout-'+layout+'" aria-pressed="true"'))
+    assert.ok(!settings.includes('data-stick='))
+    assert.equal(settings.indexOf('前進')<settings.indexOf('上昇'),game)
+    const help=panel('controls',p,p.weather,flight,'chase','touch',true)
+    for(const action of ['機体を傾ける','カメラの移動']){
+      assert.ok(help.includes(action+'</span><kbd>'+(game?'左':'右')+'パッド'))
+    }
+    assert.ok(help.includes('上昇・下降</span><kbd>'+(game?'右':'左')+'パッド ↕'))
   }
 })

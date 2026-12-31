@@ -10,9 +10,14 @@ try{
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.goto(process.argv[2]??DEV_URL)
-  await page.waitForSelector('body[data-ready=true]',{state:'attached',timeout:30000})
-  await page.locator('[data-act=depart]').tap()
-  await page.locator('#hud').waitFor()
+  const tap=name=>page.locator('button[data-act="'+name+'"]').filter({visible:true}).last().tap()
+  const depart=async()=>{
+    await page.waitForSelector('body[data-ready=true]',{state:'attached',timeout:30000})
+    await tap('depart')
+    await page.locator('#hud').waitFor()
+    return page.locator('#toast.active').innerText()
+  }
+  assert.match(await depart(),/景色をドラッグ/)
   const cdp=await page.context().newCDPSession(page)
   const fingers=async(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints})
   const read=()=>page.evaluate(async()=>{
@@ -38,11 +43,13 @@ try{
     return {id,x:box.x+box.width*.5,y:box.y+box.height*.5}
   }
   const left=await center('left',1),right=await center('right',2)
-  const start=async()=>{
+  const start=async(game=true)=>{
     await fingers('Start',left,right)
     await fingers('Move',{...left,y:left.y-30},{...right,x:right.x+26})
-    const airborne=await read()
-    assert(airborne.lift>.3&&airborne.right>.3&&airborne.mode==='manual')
+    const f=await read()
+    if(game)assert(f.forward>.3&&f.yaw>.3&&f.lift===0&&f.right===0)
+    else assert(f.lift>.3&&f.right>.3&&f.forward===0&&f.yaw===0)
+    assert.equal(f.mode,'manual')
   }
   const checkClear=async()=>{
     const f=await read()
@@ -52,10 +59,60 @@ try{
   await start()
   await fingers('Cancel')
   await checkClear()
+  // Move while looking around with the other thumb.
+  await fingers('Start',left,b)
+  await fingers('Move',{...left,y:left.y-30},{...b,x:570})
+  const moving=await read()
+  assert(moving.forward>.3&&Math.abs(moving.offset)>.4&&moving.yaw===0)
+  await fingers('End')
+  await checkClear()
+  const checkPhoto=async game=>{
+    await tap('photo')
+    await page.locator('#photo').waitFor()
+    const before=await page.evaluate(()=>window.world.camera.position.toArray())
+    await start(game)
+    await fingers('End')
+    await checkClear()
+    assert.notDeepEqual(await page.evaluate(()=>window.world.camera.position.toArray()),before)
+    await tap('photo')
+  }
+  await checkPhoto(true)
+  const change=async layout=>{
+    await tap('back')
+    await tap('options')
+    await tap('layout-'+layout)
+    const preview=page.locator('.pad-diagram .stick').first()
+    assert.match(await preview.innerText(),layout==='game'?/前進/:/上昇/)
+    await tap('back')
+    await tap('resume')
+    await checkClear()
+  }
+  await change('drone')
+  await start(false)
+  await fingers('End')
+  await checkClear()
+  await checkPhoto(false)
+  await page.reload()
+  assert.doesNotMatch(await depart(),/景色をドラッグ/)
+  await start(false)
+  await fingers('Cancel')
+  await checkClear()
+  await change('game')
   await start()
   await page.setViewportSize({width:390,height:844})
   await checkClear()
   await fingers('End')
+  // Load an older save, then check both takeoff prompts across reloads.
+  await page.evaluate(()=>localStorage.setItem('aogashima-flight/v1',JSON.stringify({departure:'hachi',volume:20})))
+  await page.reload()
+  const legacy=await depart()
+  assert.match(legacy,/左パッド ↑/)
+  assert.match(legacy,/景色をドラッグ/)
+  await change('game')
+  await page.reload()
+  const switched=await depart()
+  assert.match(switched,/右パッド ↑/)
+  assert.doesNotMatch(switched,/景色をドラッグ/)
   assert.deepEqual(errors,[])
-  console.log('PASS pinch, pan, two taps, simultaneous sticks, touch cancellation and portrait rotation',pinch.zoom,pan.offset)
+  console.log('PASS gestures, both layouts, photo mode, cancellation, rotation, legacy saves and first-flight hints')
 }finally{await browser.close()}

@@ -62,8 +62,8 @@ async function prepare({fps,hz,length,touch,board}){
     titleTime+=dt
   }
   const showSticks=({lift,forward,right})=>{
-    for(const [side,x,y] of [['left',0,-lift],['right',right,-forward]]){
-      const stick=document.querySelector('[data-stick="'+side+'"]')
+    for(const [axis,x,y] of [['lift',0,-lift],['move',right,-forward]]){
+      const stick=document.querySelector('[data-axis="'+axis+'"]')
       const radius=stick.clientWidth*.31
       stick.style.setProperty('--dx',x*radius+'px')
       stick.style.setProperty('--dy',y*radius+'px')

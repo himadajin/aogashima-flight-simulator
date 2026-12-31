@@ -1,3 +1,5 @@
+import type {TouchLayout} from '../player/options'
+import {sticks} from './touch'
 import type {Action} from '../player/actions'
 import type {Flight, ControlMode} from '../sim/flight'
 import {clamp,DEG,degrees,localTime,pad,wrapAngle,type Weather} from '../sim/weather'
@@ -8,26 +10,13 @@ export const MODES:Record<ControlMode,[string,Icon]>={
   manual:['手動','Joystick'],cruise:['巡航保持','Gauge'],hover:['ホバー','LocateFixed'],
   tour:['遊覧','Orbit'],route:['自動航行','Route']
 }
-function stick(side:'left'|'right'){
-  const l=side==='left'
-  const [up,right,down,left]=l?['上昇','右旋','下降','左旋']:['前進','右','後退','左']
-  return `<div data-stick="${side}" aria-label="${l?'昇降と旋回':'前後左右に傾ける'}">
-    <svg viewBox="0 0 120 120" fill="none" stroke="currentColor" class="gate" aria-hidden="true">
-      <circle cx="60" cy="60" r="45" opacity=".72"/>
-      <path d="M60 15v11m0 68v11M15 60h11m68 0h11" stroke-width="2"/>
-      <path d="M56 19l4-4 4 4m-8 82 4 4 4-4M19 56l-4 4 4 4m82-8 4 4-4 4"/>
-    </svg>
-    <i></i>
-    <span>${up}</span><span>${right}</span><span>${down}</span><span>${left}</span>
-  </div>`
-}
 function flightside(id:Action,icon:Icon,key:string,caption:string){
   return `<button data-act="${id}" title="${caption}  ${key}" aria-label="${caption}">
   ${ico(icon)}<span>${caption}</span><kbd>${key}</kbd></button>`
 }
 const ticks=Array.from({length:25},(_,i)=>`<i data-tick="${i}"></i>`).join('')
 const tape=`<div class="ladder" aria-hidden="true"><i></i></div>`
-export function instruments(){
+export function instruments(layout:TouchLayout){
   return `
     <div id="hud">
       <div class="hud-shade"></div>
@@ -64,7 +53,7 @@ export function instruments(){
         </div>
         <div class="vertical"><i id="sink"></i><span id="sink-rate"></span></div>
       </div>
-      <div class="touch">${stick('left')}${stick('right')}</div>
+      <div class="touch">${sticks(layout)}</div>
       <div class="command">
         <button class="mode" data-act="assist" aria-label="飛行モード" title="飛行モード  J"><span id="mode"></span>${ico('ChevronUp')}</button>
         ${flightside('cameras','SwitchCamera','X','視点')}
@@ -79,14 +68,14 @@ export function instruments(){
     <button id="restore-hud" data-act="hud" aria-label="計器を表示">${ico('EyeOff')}</button>
   `
 }
-export function photoHUD(){
+export function photoHUD(layout:TouchLayout){
   return `<div id="photo">
       <div class="rule"></div>
       <div class="tools-left">${iconButton('photo','飛行に戻る','ArrowLeft')}<b>フォトモード</b></div>
       <div class="tools-right">
         ${iconButton('time','時刻','Sunset')}${iconButton('weather','天候','CloudSun')}${iconButton('grid','グリッド','Focus')}
       </div>
-      <div class="touch">${stick('left')}${stick('right')}</div>
+      <div class="touch">${sticks(layout,'photo')}</div>
       <div class="photo-tools">
         ${iconButton('zoom-out','広角','ZoomOut')}${iconButton('capture','写真を保存','Camera','shutter')}${iconButton('zoom-in','望遠','ZoomIn')}
       </div>
