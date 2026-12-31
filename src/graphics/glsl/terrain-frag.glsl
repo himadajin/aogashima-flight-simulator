@@ -170,9 +170,11 @@ void main(){
  float direct=max(.0,dot(n,uSun))*vShadow*sunPatch(vWorld)*(1.-occlusion.x*.84)*shelter;
  // Retain a fine canopy and forest shadow texture beyond the last individual tree.
  float farWood=growth*smoothstep(450.,1300.,d);
- float tips=fbm(p*.291);
- albedo*=1.+(tips-.49)*1.37*farWood;
- direct*=1.-farWood*(.37-.33*tips);
+ if(farWood>0.){
+   float tips=fbm(p*.291);
+   albedo*=1.+(tips-.49)*1.37*farWood;
+   direct*=1.-farWood*(.37-.33*tips);
+ }
  vec3 skyTint=mix(vec3(.22,.318,.50),vec3(.52,.64,.754),uDay);
  vec3 sun=direct*sunRGB()*(1.-overcast()*.79)*1.06;
  vec3 lit=albedo*(skyTint*(.556+.444*n.y)*(.819+.181*shelter)+sun);
