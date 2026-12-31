@@ -26,6 +26,12 @@ body[data-menu=open] #base{opacity:0}
 [data-panel] h3{font-size:12px;font-weight:570;color:#cee2eb;letter-spacing:.12em;margin:20px 0 9px}
 .panel-body>h3:first-child{margin-top:3px}
 .segments{display:flex;align-items:stretch;gap:3px}
+.pad-diagram{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:12px 0;text-align:center}
+.pad-diagram .stick{position:relative;width:min(112px,90%);aspect-ratio:1;margin:auto;color:var(--ice)}
+.pad-diagram .gate{transform:scale(.81)}
+.pad-diagram .stick span{font-size:11px;color:var(--light)}
+.pad-diagram .stick i{background:#96dce42e;border-color:var(--ice)}
+.pad-diagram b{display:block;margin-top:4px;font-size:12px;font-weight:550;letter-spacing:.08em;color:var(--ice)}
 .segments button,.skies button{
   flex:1;min-height:48px;padding-inline:5px;
   font-weight:530;font-size:13px;background:#90bdda12;border:1px solid transparent;border-radius:3px;letter-spacing:.025em
@@ -155,6 +161,9 @@ input[type=range]::-moz-range-track{height:3px;background:#d5e8f158}
  .range,.panel-body h3{margin-top:6px}
  .segments button{font-size:12px}
  .preview .wind-dial{width:105px}
+}
+@media(max-width:640px){
+ [data-panel=options] .segments button[data-act^="layout-"]{padding-inline:1px;letter-spacing:0;font-size:11px}
 }
 @media(max-width:375px){
  [data-panel]{padding:6px 12px 12px}

@@ -4,7 +4,7 @@ import {DESTINATIONS} from '../world/terrain'
 import {MODES} from '../ui/hud'
 import {HEADINGS,hours} from '../ui/panels'
 import {CAMERAS} from './camera'
-import {ASSIST,GRAPHICS} from './options'
+import {ASSIST,GRAPHICS,TOUCH_LAYOUTS} from './options'
 
 const keys=<T extends object>(record:T)=>Object.keys(record) as (keyof T & string)[]
 const commands=[
@@ -19,7 +19,7 @@ const argumentsByAction={
   device:['keys','pad','touch'],start:keys(STARTS),seat:['reset','0','1','2','3','4','5','6','7','8'],
   sky:keys(skies),sethour:hours.map((_,i)=>String(i) as `${number}`),rate:['0','1','10','60','360'],
   destination:keys(DESTINATIONS),view:keys(CAMERAS),zoom:['in','out'],
-  response:keys(ASSIST),quality:keys(GRAPHICS),metric:['0','1'],
+  layout:keys(TOUCH_LAYOUTS),response:keys(ASSIST),quality:keys(GRAPHICS),metric:['0','1'],
 } as const
 export type ActionFamily=keyof typeof argumentsByAction
 type Argument<K extends ActionFamily>=(typeof argumentsByAction)[K][number]

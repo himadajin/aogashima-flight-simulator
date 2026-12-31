@@ -2,7 +2,8 @@ import type {Action,ActionFamily} from '../player/actions'
 import {chartPosition,insets} from './chart'
 import {cabinLoad,FUEL,pitchArm,rollArm} from '../sim/load'
 import {CAMERAS,type View} from '../player/camera'
-import {GRAPHICS,ASSIST,type Preferences} from '../player/options'
+import {padName,padSides,sticks} from './touch'
+import {GRAPHICS,ASSIST,TOUCH_LAYOUTS,type TouchLayout,type Preferences} from '../player/options'
 import {STARTS,TOUR,type ControlMode, type Flight, type Start} from '../sim/flight'
 import {DEG,degrees,localTime,pad,skies,type Conditions,type Sky} from '../sim/weather'
 import {ico,iconButton,skyIcon,type Icon} from './symbols'
@@ -174,8 +175,7 @@ const help={
     ['一時停止','Menu'],
   ],
   touch:[
-    ['上昇・下降','左パッド ↕'],['旋回','左パッド ↔'],['機体を傾ける','右パッド'],
-    ['見回す','ドラッグ'],['拡大・縮小','ピンチ'],['視点を戻す','ダブルタップ'],
+    ['見回す','景色をドラッグ'],['拡大・縮小','ピンチ'],['視点を戻す','ダブルタップ'],
     ['飛行モード','画面下の中央'],['視点を選ぶ','右上のカメラ'],
   ]
 }
@@ -193,9 +193,15 @@ const menuHelp={
 function mappings(rows:string[][]){
   return `<div class="mappings">${rows.map(([label,...keys])=>`<div><span>${label}</span>${keys.map(k=>`<kbd>${k}</kbd>`).join('')}</div>`).join('')}</div>`
 }
-function howTo(tab:HelpTab){
+function howTo(tab:HelpTab,layout:TouchLayout){
+  const sides=padSides[layout]
+  const move=padName[sides.move],lift=padName[sides.lift]
+  const flight=tab==='touch'?
+    [['機体を傾ける',move],['上昇・下降',lift+' ↕'],['旋回',lift+' ↔'],...help.touch]:help[tab]
+  const photo=tab==='touch'?
+    [['カメラの移動',move],['昇降・旋回',lift],['見回す','景色をドラッグ'],...photoHelp.touch]:photoHelp[tab]
   return options('device',{keys:'キーボード',pad:'ゲームパッド',touch:'タッチ'},tab)+`
-    <h3>飛行中の主な操作</h3>${mappings(help[tab])}
+    <h3>飛行中の主な操作</h3>${mappings(flight)}
     <h3>メニュー</h3><p>${menuHelp[tab]}</p>
     <h3>客席</h3>
     <p>手動飛行中に「左の窓」「右の窓」を選ぶと、巡航保持に切り替わります。低速ではホバーになります。</p>
@@ -205,7 +211,7 @@ function howTo(tab:HelpTab){
     <p>昇降率は下降時にマイナスです。毎秒3.2 mを超えて下降するか、脚が収納されていると目盛りが橙色になります。</p>
     <h3>フォトモード</h3>
     <p>飛行を止めてフリーカメラを動かします。時刻と天候を変更できます。写真に計器やグリッドは写りません。</p>
-    ${mappings(photoHelp[tab])}`
+    ${mappings(photo)}`
 }
 const credits=`<div class="attribution">
   <h3>地形・航空写真</h3>
@@ -261,9 +267,11 @@ function content(id:Panel,p:Preferences,w:Conditions,f:Flight,view:View,tab:Help
     case 'weather':return conditions(w)
     case 'wind':return windDial(w)
     case 'time':return sundial(w)
-    case 'controls':return howTo(tab)
+    case 'controls':return howTo(tab,p.touchLayout)
     case 'payload':return payload(p,f)
-    case 'options':return '<h3>描画品質</h3>'+options('quality',GRAPHICS,p.graphics)+'<h3>操縦補正</h3>'+options('response',ASSIST,p.assist)+
+    case 'options':return '<h3>タッチ操作</h3>'+options('layout',TOUCH_LAYOUTS,p.touchLayout)+
+      `<div class="pad-diagram">${sticks(p.touchLayout,'diagram')}</div>`+
+      '<h3>描画品質</h3>'+options('quality',GRAPHICS,p.graphics)+'<h3>操縦補正</h3>'+options('response',ASSIST,p.assist)+
       '<h3>画面の速度・高度の単位</h3>'+options('metric',{'0':'kt  /  ft','1':'km/h  /  m'},Number(p.metric))+
       range('volume','音量',0,100,1,p.volume,'%')+toggle('mute','サウンド',!p.muted)+
       toggle('reduce','カメラの揺れを抑える',p.reducedMotion)+toggle('auto-center','視点を自動で戻す',p.autoCenter)+

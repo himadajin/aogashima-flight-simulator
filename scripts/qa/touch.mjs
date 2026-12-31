@@ -42,7 +42,7 @@ try{
     await fingers('Start',left,right)
     await fingers('Move',{...left,y:left.y-30},{...right,x:right.x+26})
     const airborne=await read()
-    assert(airborne.lift>.3&&airborne.right>.3&&airborne.mode==='manual')
+    assert(airborne.forward>.3&&airborne.yaw>.3&&airborne.mode==='manual')
   }
   const checkClear=async()=>{
     const f=await read()
