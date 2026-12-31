@@ -235,10 +235,14 @@ export class World {
     for(const city of this.towns)city.update(cam,this.quality,weather.range)
     for(const site of this.sites)site.update(cam,weather,r.domElement.height)
     if(this.frame){
-      this.frame.keepDepth=this.atmo.showsDrops
+      this.frame.glass.visible=this.atmo.showsDrops
       this.frame.begin(r)
     }
     r.render(this.scene,cam)
-    this.frame?.present(r)
+    if(this.frame){
+      // Keep it out of the environment maps.
+      this.frame.glass.visible=false
+      this.frame.present(r)
+    }
   }
 }

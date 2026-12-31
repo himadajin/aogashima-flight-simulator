@@ -64,6 +64,7 @@ export class Game {
     this.rig=new CameraRig(world.camera)
     this.heli=new Aircraft(world.atmo)
     this.glass=new WetGlass(world.atmo,world.frame)
+    if(world.frame)this.heli.cabin.add(world.frame.glass)
     world.scene.add(this.heli.root)
     ui.innerHTML='<div id="base"></div><div id="layer"></div><div id="toast" role="status" aria-live="polite"></div>'
     this.base=ui.querySelector('#base')!

@@ -3,7 +3,8 @@ import * as T from 'three'
 /** Reversed depth needs an extension. Ask before creating the real context,
  * because its antialiasing is fixed at creation and differs without it. */
 export function supportsReversedDepth(){
-  // This browser discards multisampled colour that the wet glass draws over.
+  // This browser discarded multisampled colour that an earlier version of the
+  // wet glass drew over. The current version has not been tried there.
   if(/OculusBrowser/.test(navigator.userAgent))return false
   const gl=document.createElement('canvas').getContext('webgl2')
   const supported=!!gl?.getExtension('EXT_clip_control')
@@ -24,12 +25,14 @@ export class Frame {
   private readonly size=new T.Vector2()
   private readonly camera=new T.OrthographicCamera()
   private readonly copy:T.Mesh
-  /** Set before drawing when a later pass is hidden by the same objects. */
-  keepDepth=false
+  /** Glass to record in the alpha of the image, where nothing hides it. Drawn
+   * after everything else, so that drops can be added without the depth. */
+  readonly glass=new T.Group()
   /** Drawn last in the main scene. Discard the depth before Three.js resolves
    * the samples. On tiled GPUs, writing it out would cost more than the copy. */
   readonly finish=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({transparent:true}))
   constructor(){
+    this.glass.visible=false
     // Three.js otherwise asks its own materials for linear output.
     Object.assign(this.target,{isXRRenderTarget:true})
     this.copy=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
@@ -45,7 +48,7 @@ export class Frame {
     this.finish.frustumCulled=false
     this.finish.renderOrder=Infinity
     this.finish.onAfterRender=r=>{
-      if(this.keepDepth||r.getRenderTarget()!==this.target)return
+      if(r.getRenderTarget()!==this.target)return
       const gl=r.getContext() as WebGL2RenderingContext
       gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT])
     }

@@ -6,8 +6,9 @@ import {skin} from './fuselage'
 import {loft} from './parts'
 import drops from '../graphics/glsl/drops.glsl?raw'
 
-/** Render the curved glass after the opaque cabin, using the existing depth
- * buffer to mask the instrument panel, seats, pillars and window reveals. */
+/** Render the curved glass over the finished view. The instrument panel, seats,
+ * pillars and window reveals mask it, through the alpha of the frame or, without
+ * one, through the existing depth buffer. */
 export class WetGlass {
   private readonly panes=new T.Group()
   private readonly inverse=new T.Quaternion()
@@ -21,7 +22,8 @@ export class WetGlass {
   private readonly gravity={value:new T.Vector3()}
   constructor(private readonly atmo:Atmosphere,private readonly frame?:Frame){
     const material=new T.ShaderMaterial({
-      side:T.BackSide,depthWrite:false,
+      side:T.BackSide,depthWrite:false,depthTest:!frame,
+      defines:frame?{MASKED:''}:{},
       uniforms:{...atmo.uniforms,uOutside:this.outside,uResolution:{value:this.size},
         uSpeed:this.speed,uGravity:this.gravity,uFrontSlide:this.frontSlide,uSideSlide:this.sideSlide},
       vertexShader:`
@@ -37,6 +39,17 @@ export class WetGlass {
       `,fragmentShader:drops
     })
     for(const side of [-1,1] as const)this.panes.add(new T.Mesh(loft(skin,side,40,5),material))
+    if(!frame)return
+    // Clear the alpha and leave the colour as it is.
+    const mask=new T.MeshBasicMaterial({
+      side:T.BackSide,depthWrite:false,transparent:true,blending:T.CustomBlending,
+      blendSrc:T.ZeroFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.ZeroFactor
+    })
+    for(const pane of this.panes.children as T.Mesh[]){
+      const mesh=new T.Mesh(pane.geometry,mask)
+      mesh.renderOrder=1e6
+      frame.glass.add(mesh)
+    }
   }
   draw(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,body:T.Group,flight:Flight){
     if(!this.atmo.wetsGlass)return
@@ -58,11 +71,9 @@ export class WetGlass {
     this.last=now
     if(!this.atmo.showsDrops)return
     if(this.frame){
-      // The finished view is already a texture, apart from its multisampled buffer.
+      // The finished view is already a texture, and a copy of it on the canvas.
       this.outside.value=this.frame.target.texture
-      this.frame.begin(renderer)
       renderer.render(this.panes,cam)
-      this.frame.present(renderer)
       return
     }
     let copy=this.copy
