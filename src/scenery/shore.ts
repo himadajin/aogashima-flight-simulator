@@ -1,8 +1,8 @@
 import * as T from 'three'
-import type {HeightField} from '../world/terrain'
-import {shore,type Breaker} from '../world/shore'
+import {shore} from '../world/shore'
 import type {World} from '../graphics/world'
 import {random} from '../graphics/atmosphere'
+import {anchors,near,Rocks,ROCK,TRAVEL,VANISH,type Chunk} from './rocks'
 import common from '../graphics/glsl/common.glsl?raw'
 import clouds from '../graphics/glsl/cloud-layer.glsl?raw'
 
@@ -16,7 +16,7 @@ const rockVert=common+`
   varying float vExposure;
   void main(){
     float d=length(uEye-base.xyz);
-    float fade=1.-smoothstep(380.+230.*uQuality,660.+510.*uQuality,d);
+    float fade=1.-smoothstep(380.+230.*uQuality,${VANISH[0]}.+${VANISH[1]}.*uQuality,d);
     vec3 scaled=position;
     float seed=stretch.z;
     float ridge=n3(scaled*2.17+seed*107.);
@@ -135,33 +135,10 @@ const mistFrag=common+`
     gl_FragColor=vec4(vTint,a);
   }`
 
-interface Chunk {x:number;z:number;rocks:number[];mist:number[]}
-
-function anchors(field:HeightField,blocks:Map<number,Chunk>,result:Breaker[]){
-  const rng=random(62871)
-  for(const p of result){
-    const i=Math.floor(p.x/256),j=Math.floor(p.z/256),id=i+j*256
-    let b=blocks.get(id)
-    if(!b){b={x:256*i+128,z:256*j+128,rocks:[],mist:[]};blocks.set(id,b)}
-    const size=.67+Math.sin(p.x*.038-p.z*.023)*.26+.17*Math.cos(p.z*.177)
-    if(rng()<(field.spec.step===2?.53:.94))b.mist.push(p.x,.02,p.z,p.nx,p.nz,
-      (p.x*.073+p.z*.052)%7+rng()*.21,p.steep*.58+rng()*.38)
-    const n=field.spec.step===2?2:4
-    for(let k=0;k<n;k++){
-      if(rng()>.28+size*.66)continue
-      const reach=(rng()-.46)*(k?8.6:3.1),side=(rng()-.5)*field.spec.step
-      const x=p.x+p.nx*reach-p.nz*side,z=p.z+p.nz*reach+p.nx*side
-      const y=field.baseAt(x,z)
-      const rad=(.27+rng()**2*1.923)*(.51+size*.69)
-      if(y<-rad||y>6)continue
-      b.rocks.push(x,y-rad*.151,z,rad,.86+rng()*.96,.59+rng()*.714,rng(),rng())
-    }
-  }
-}
-
 export class Coast {
   readonly group=new T.Group()
   private readonly blocks=new Map<number,Chunk>()
+  private readonly rocks=new Rocks()
   private readonly stones:T.InstancedInterleavedBuffer
   private readonly particles:T.InterleavedBuffer
   private readonly height={value:0}
@@ -170,7 +147,7 @@ export class Coast {
   private readonly previous=new T.Vector3(0,-9999,0)
   private readonly steam:number[]=[]
   constructor(w:World){
-    for(const field of [w.terrain.aoga,w.terrain.hachi])anchors(field,this.blocks,shore(field))
+    for(const field of [w.terrain.aoga,w.terrain.hachi])anchors(field,this.blocks,shore(field),random(62871))
     const rng=random(53511)
     // Small plumes on open ground in the southern part of Ikenosawa.
     for(const [x,z,intensity] of [[544,876,.97],[524,842,.73],[563,868,.82],[619,882,.56],[652,868,.44],[513,863,.72]]){
@@ -182,7 +159,7 @@ export class Coast {
     }
     const g=new T.InstancedBufferGeometry()
     g.setAttribute('position',new T.IcosahedronGeometry(1,0).getAttribute('position'))
-    this.stones=new T.InstancedInterleavedBuffer(new Float32Array(8300*8),8).setUsage(T.DynamicDrawUsage)
+    this.stones=new T.InstancedInterleavedBuffer(this.rocks.data,ROCK).setUsage(T.DynamicDrawUsage)
     g.setAttribute('base',new T.InterleavedBufferAttribute(this.stones,4,0))
     g.setAttribute('stretch',new T.InterleavedBufferAttribute(this.stones,4,4))
     this.mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms:{...w.atmo.uniforms,...w.sky.uniforms,...w.surfaces.maps},
@@ -202,36 +179,39 @@ export class Coast {
     this.group.add(this.mesh,this.spray)
     for(let k=0;k<90;k++)this.particles.array.set([0,0,0,rng()*6.283,rng(),rng(),2],k*7)
   }
-  update(cam:T.PerspectiveCamera,buffer:number){
+  update(cam:T.PerspectiveCamera,quality:number,buffer:number){
     const p=cam.position
     this.height.value=buffer*.5*cam.projectionMatrix.elements[5]
-    if(p.distanceToSquared(this.previous)<24*24)return
+    if(p.distanceToSquared(this.previous)<TRAVEL*TRAVEL){
+      if(this.rocks.refresh(quality))this.showRocks()
+      return
+    }
     this.previous.copy(p)
-    let count=0,events=90*7
-    const stones=this.stones.array,vapor=this.particles.array
+    let events=90*7
+    const vapor=this.particles.array
     if(p.distanceToSquared(new T.Vector3(548,95,836))<3300**2){
       vapor.set(this.steam,events)
       events+=this.steam.length
     }
-    const distance=(b:Chunk)=>(p.x-b.x)**2+p.y*p.y+(p.z-b.z)**2
-    const blocks=Array.from(this.blocks.values()).filter(b=>distance(b)<1670**2)
-    blocks.sort((a,b)=>distance(a)-distance(b))
-    for(const b of blocks){
-      if(count+b.rocks.length<=stones.length&&distance(b)<1370**2){
-        stones.set(b.rocks,count);count+=b.rocks.length
-      }
-      if(events+b.mist.length<=vapor.length){
-        vapor.set(b.mist,events);events+=b.mist.length
-      }
+    const blocks=near(this.blocks.values(),p,1670)
+    this.rocks.select(blocks,p,quality)
+    this.showRocks()
+    for(const {b} of blocks)if(events+b.mist.length<=vapor.length){
+      vapor.set(b.mist,events);events+=b.mist.length
     }
-    this.mesh.visible=count>0
-    this.mesh.geometry.instanceCount=count/8
     this.spray.geometry.setDrawRange(0,events/7)
-    for(const [attr,n] of [[this.stones,count],[this.particles,events]] as const){
-      if(!n)continue
-      attr.clearUpdateRanges()
-      attr.addUpdateRange(0,n)
-      attr.needsUpdate=true
-    }
+    this.upload(this.particles,events)
+  }
+  private showRocks(){
+    const {count}=this.rocks
+    this.mesh.visible=count>0
+    this.mesh.geometry.instanceCount=count
+    this.upload(this.stones,count*ROCK)
+  }
+  private upload(buffer:T.InterleavedBuffer,length:number){
+    if(!length)return
+    buffer.clearUpdateRanges()
+    buffer.addUpdateRange(0,length)
+    buffer.needsUpdate=true
   }
 }
