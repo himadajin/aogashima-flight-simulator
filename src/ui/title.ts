@@ -9,10 +9,12 @@ export function title(p:Preferences){
   const w=p.weather,spot=STARTS[p.departure],north=spot.destination==='hachi'
   const timeIcon=w.hour<5||w.hour>19?'Moon':w.hour<8?'Sunrise':w.hour>17?'Sunset':'Sun'
   const field=(id:Action,icon:string,label:string,value:string)=>`
-    <button data-act="${id}" class="field ${id}">
+    <button data-act="${id}" class="field ${id}" aria-haspopup="dialog">
       <span class="insignia">${icon}</span>
-      <span class="label"><small>${label}</small><strong>${value}</strong></span>
-      ${ico('ChevronDown')}
+      <span class="label">
+        <small>${label}</small>
+        <span class="field-value"><strong>${value}</strong>${ico('ChevronDown')}</span>
+      </span>
     </button>`
   return `
     <div class="title-fade"></div>

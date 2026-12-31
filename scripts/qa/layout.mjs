@@ -52,6 +52,15 @@ try{
         }
         const rects=[]
         const box=el=>el.getBoundingClientRect()
+        for(const field of root.querySelectorAll('.ticket .field')){
+          const value=field.querySelector('.field-value')
+          const arrow=value?.querySelector('.icon')
+          if(!arrow?.checkVisibility({opacityProperty:true,visibilityProperty:true})||
+            !box(arrow).width||!box(arrow).height||!parseFloat(getComputedStyle(value).borderBottomWidth))
+            faded.push(field.dataset.act+' selector')
+          else if(box(value).left<box(field).left-1||box(value).right>box(field).right+1)
+            overflow.push([field.dataset.act,'value outside button'])
+        }
         const cut=root.querySelector('.panel-body')
         if(cut&&cut.scrollWidth>cut.clientWidth+2)overflow.push('panel width')
         const heading=root.querySelector('h2')
@@ -111,6 +120,10 @@ try{
   }
   await tap('locations')
   await check('locations')
+  await tap('start-aoga')
+  await tap('apply')
+  await check('title-heliport')
+  await tap('locations')
   await tap('start-ocean')
   await tap('apply')
   await tap('depart')
